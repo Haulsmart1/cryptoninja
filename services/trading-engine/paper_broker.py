@@ -1,4 +1,5 @@
-﻿from dataclasses import dataclass
+from dataclasses import dataclass
+import math
 from datetime import datetime, timezone
 from uuid import uuid4
 
@@ -29,7 +30,12 @@ class PaperBroker:
         price: float,
         reason: str,
     ) -> PaperTrade:
+        side = side.lower()
+        if side not in {"buy", "sell"} or not all(math.isfinite(value) and value > 0 for value in (quantity, price)):
+            raise ValueError("A valid side, quantity and price are required.")
         value_gbp = quantity * price
+        if not math.isfinite(value_gbp) or (side == "buy" and value_gbp > self.cash_gbp):
+            raise ValueError("Insufficient paper cash or invalid trade value.")
 
         trade = PaperTrade(
             id=str(uuid4()),

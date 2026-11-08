@@ -6,7 +6,7 @@ A subscription-based AI crypto trading platform starter kit.
 
 ## Stack
 
-- Next.js 14 + TypeScript
+- Next.js 15.5.28 + TypeScript
 - Tailwind CSS
 - Supabase Auth + PostgreSQL
 - Stripe subscription placeholders
@@ -46,7 +46,7 @@ cp services/trading-engine/.env.example services/trading-engine/.env
 
 ```bash
 cd apps/web
-npm install
+npm ci
 npm run dev
 ```
 
@@ -63,7 +63,7 @@ cd services/trading-engine
 python -m venv .venv
 source .venv/bin/activate
 pip install -r requirements.txt
-uvicorn app.main:app --reload --port 8000
+uvicorn main:app --reload --port 8000
 ```
 
 Open:
@@ -85,6 +85,12 @@ http://localhost:8000/health
 - Postman or Insomnia — API testing
 - DBeaver Community — database viewer
 - TradingView free — charts and market checking
+
+## Dashboard validation and release
+
+See [dashboard repair and deployment guide](docs/dashboard-repair.md) for the
+portfolio/trading behavior, required environment and Supabase policies, local
+checks, integration tests, and release constraints. No live execution is available.
 
 ## Roadmap
 

@@ -9,3 +9,7 @@ __pycache__
 
 .vercel
 .env*
+
+*.tsbuildinfo
+playwright-report/
+test-results/

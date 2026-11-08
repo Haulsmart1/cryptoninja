@@ -6,8 +6,10 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "next lint",
-    "test:auth": "node --test lib/auth-flow.test.mjs"
+    "lint": "eslint . --ext .ts,.tsx",
+    "test:auth": "node --test lib/auth-flow.test.mjs",
+    "test": "tsx --test lib/*.test.ts lib/*.test.mjs",
+    "test:e2e": "playwright test"
   },
   "dependencies": {
     "@supabase/ssr": "^0.12.0",
@@ -20,6 +22,7 @@
     "stripe": "^17.4.0"
   },
   "devDependencies": {
+    "@playwright/test": "1.58.2",
     "@types/node": "^20.17.6",
     "@types/react": "^18.3.12",
     "@types/react-dom": "^18.3.1",
@@ -28,6 +31,7 @@
     "eslint-config-next": "15.5.28",
     "postcss": "^8.4.49",
     "tailwindcss": "^3.4.15",
+    "tsx": "4.21.0",
     "typescript": "^5.6.3"
   },
   "overrides": {

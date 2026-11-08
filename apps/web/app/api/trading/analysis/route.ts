@@ -1,26 +1,7 @@
-﻿import { NextResponse } from "next/server";
+import { engineRequest } from "../../../../lib/engine-proxy";
 
-const engine =
-  process.env.TRADING_ENGINE_URL ?? "http://127.0.0.1:8000";
+export const dynamic = "force-dynamic";
 
-export async function GET() {
-  try {
-    const response = await fetch(`${engine}/analysis/BTC-GBP`, {
-      cache: "no-store",
-    });
-
-    if (!response.ok) {
-      return NextResponse.json(
-        { error: "Engine unavailable" },
-        { status: response.status }
-      );
-    }
-
-    return NextResponse.json(await response.json());
-  } catch {
-    return NextResponse.json(
-      { error: "Engine unavailable" },
-      { status: 503 }
-    );
-  }
+export function GET(request: Request) {
+  return engineRequest(request, "/analysis/BTC-GBP", "GET", false);
 }

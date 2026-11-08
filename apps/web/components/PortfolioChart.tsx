@@ -1,6 +1,5 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   CartesianGrid,
   Line,
@@ -10,222 +9,102 @@ import {
   XAxis,
   YAxis,
 } from "recharts";
+import { formatGBP, type HistoryState } from "../lib/portfolio";
 
-import { createClient } from "../lib/supabase-browser";
-
-type Snapshot = {
-  portfolio_value: number;
-  created_at: string;
-};
-
-type RawSnapshot = {
-  portfolio_value: unknown;
-  created_at: unknown;
-};
-
-function normalizeSnapshots(rows: RawSnapshot[]): Snapshot[] {
-  return rows
-    .map((row) => ({
-      portfolio_value: Number(row.portfolio_value),
-      created_at: String(row.created_at ?? ""),
-    }))
-    .filter(
-      (row) =>
-        Number.isFinite(row.portfolio_value) &&
-        row.created_at.length > 0 &&
-        !Number.isNaN(new Date(row.created_at).getTime())
-    )
-    .sort(
-      (left, right) =>
-        new Date(left.created_at).getTime() -
-        new Date(right.created_at).getTime()
-    );
-}
-
-function formatTime(value: string): string {
-  const date = new Date(value);
-
-  if (Number.isNaN(date.getTime())) {
-    return "Unknown";
-  }
-
-  return date.toLocaleTimeString([], {
+export type ChartProps = HistoryState & { onRefresh: () => Promise<void> };
+export const formatTime = (value: number) =>
+  new Date(value).toLocaleTimeString("en-GB", {
     hour: "2-digit",
     minute: "2-digit",
+    timeZone: "UTC",
   });
-}
+export const formatTimestamp = (value: number) =>
+  new Date(value).toLocaleString("en-GB", { timeZone: "UTC" }) + " UTC";
 
-function formatCurrency(value: unknown): string {
-  const amount = Number(value);
-
-  if (!Number.isFinite(amount)) {
-    return "£0.00";
-  }
-
-  return amount.toLocaleString("en-GB", {
-    style: "currency",
-    currency: "GBP",
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
-  });
-}
-
-export default function PortfolioChart() {
-  const [data, setData] = useState<Snapshot[]>([]);
-  const [error, setError] = useState<string | null>(null);
-  const [loading, setLoading] = useState(true);
-
-  const load = useCallback(async () => {
-    try {
-      const supabase = createClient();
-
-      const {
-        data: rows,
-        error: queryError,
-      } = await supabase
-        .from("portfolio_history")
-        .select("portfolio_value, created_at")
-        .order("created_at", { ascending: true })
-        .limit(100);
-
-      if (queryError) {
-        throw new Error(queryError.message);
-      }
-
-      const normalized = normalizeSnapshots(
-        (rows ?? []) as RawSnapshot[]
-      );
-
-      setData(normalized);
-      setError(null);
-    } catch (loadError) {
-      setData([]);
-      setError(
-        loadError instanceof Error
-          ? loadError.message
-          : "Unable to load portfolio history."
-      );
-    } finally {
-      setLoading(false);
-    }
-  }, []);
-
-  useEffect(() => {
-    void load();
-
-    const timer = window.setInterval(() => {
-      void load();
-    }, 5000);
-
-    return () => {
-      window.clearInterval(timer);
-    };
-  }, [load]);
-
-  const chartData = useMemo(() => {
-    if (data.length !== 1) {
-      return data;
-    }
-
-    const firstPoint = data[0];
-    const firstTime = new Date(firstPoint.created_at).getTime();
-
-    return [
-      firstPoint,
-      {
-        ...firstPoint,
-        created_at: new Date(firstTime + 60_000).toISOString(),
-      },
-    ];
-  }, [data]);
-
+export default function PortfolioChart({
+  data,
+  loading,
+  refreshing,
+  error,
+  onRefresh,
+}: ChartProps) {
+  const points = data.map((point) => ({
+    ...point,
+    time: Date.parse(point.created_at),
+  }));
   return (
-    <div className="rounded-3xl border border-white/10 bg-white/[0.04] p-6">
+    <section
+      className="rounded-3xl border border-white/10 bg-white/[0.04] p-6"
+      aria-label="Portfolio performance"
+    >
       <div className="mb-4 flex items-center justify-between gap-4">
-        <h2 className="text-2xl font-black">
-          Portfolio Performance
-        </h2>
-
+        <h2 className="text-2xl font-black">Portfolio Performance</h2>
         <button
           type="button"
-          onClick={() => void load()}
-          className="rounded-xl border border-white/10 px-3 py-2 text-xs font-bold text-slate-300 hover:border-cyan-300/40 hover:text-cyan-300"
+          disabled={refreshing}
+          onClick={() => void onRefresh()}
+          className="rounded-xl border border-white/10 px-3 py-2 text-xs font-bold disabled:opacity-50"
         >
-          Refresh
+          {refreshing ? "Refreshing..." : "Refresh"}
         </button>
       </div>
-
-      {error ? (
-        <div className="flex h-[300px] items-center justify-center rounded-2xl border border-red-400/20 bg-red-400/5 p-6 text-center text-sm text-red-300">
-          Unable to load portfolio history: {error}
-        </div>
-      ) : loading ? (
-        <div className="flex h-[300px] items-center justify-center rounded-2xl border border-white/10 text-sm text-slate-400">
+      {error && (
+        <p role="alert" className="mb-4 text-sm text-red-300">
+          {error}
+          {data.length ? " Showing the last available values." : ""}
+        </p>
+      )}
+      {loading ? (
+        <p className="flex h-[300px] items-center justify-center text-slate-400">
           Loading portfolio history...
-        </div>
-      ) : chartData.length === 0 ? (
-        <div className="flex h-[300px] items-center justify-center rounded-2xl border border-dashed border-white/10 p-6 text-center">
-          <div>
-            <p className="font-bold text-slate-200">
-              No portfolio history yet
-            </p>
-            <p className="mt-2 text-sm text-slate-400">
-              The graph will appear after portfolio snapshots are saved.
-            </p>
-          </div>
-        </div>
+        </p>
+      ) : !points.length ? (
+        <p className="flex h-[300px] items-center justify-center text-slate-400">
+          {error
+            ? "Portfolio history unavailable."
+            : "No portfolio history yet."}
+        </p>
       ) : (
-        <div style={{ width: "100%", height: 300 }}>
+        <div className="h-[300px] w-full">
           <ResponsiveContainer width="100%" height="100%">
             <LineChart
-              data={chartData}
-              margin={{
-                top: 10,
-                right: 20,
-                bottom: 10,
-                left: 10,
-              }}
+              data={points}
+              margin={{ top: 10, right: 20, bottom: 10, left: 10 }}
             >
-              <CartesianGrid strokeDasharray="3 3" />
-
+              <CartesianGrid strokeDasharray="3 3" stroke="#334155" />
               <XAxis
-                dataKey="created_at"
+                dataKey="time"
+                type="number"
+                scale="time"
+                domain={["dataMin", "dataMax"]}
                 tickFormatter={formatTime}
                 minTickGap={24}
               />
-
               <YAxis
                 domain={["auto", "auto"]}
-                tickFormatter={(value) =>
-                  `£${Number(value).toLocaleString("en-GB", {
-                    maximumFractionDigits: 0,
-                  })}`
-                }
-                width={80}
+                tickFormatter={(value) => formatGBP(value, false, 0)}
+                width={90}
               />
-
               <Tooltip
-                labelFormatter={(label) =>
-                  formatTime(String(label))
-                }
-                formatter={(value) => [
-                  formatCurrency(value),
-                  "Portfolio Value",
-                ]}
+                labelFormatter={(label) => formatTimestamp(Number(label))}
+                formatter={(value) => [formatGBP(value), "Portfolio Value"]}
               />
-
               <Line
-                type="monotone"
+                type="linear"
                 dataKey="portfolio_value"
+                stroke="#22d3ee"
                 strokeWidth={3}
-                dot={chartData.length <= 2}
-                activeDot={{ r: 5 }}
+                dot={points.length <= 8}
                 isAnimationActive={false}
               />
             </LineChart>
           </ResponsiveContainer>
         </div>
       )}
-    </div>
+      <p className="mt-3 text-xs text-slate-400">
+        Latest 100 saved snapshots and the current verified valuation. Times in
+        UTC.
+      </p>
+    </section>
   );
 }

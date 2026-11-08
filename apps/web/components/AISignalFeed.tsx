@@ -5,6 +5,7 @@ import { createClient } from "../lib/supabase-browser";
 
 type Signal = {
   id: string;
+  user_id: string;
   symbol: string;
   action: string;
   confidence: number;
@@ -13,25 +14,51 @@ type Signal = {
   created_at: string;
 };
 
-export default function AISignalFeed() {
+export default function AISignalFeed({
+  userId,
+  refreshKey,
+}: {
+  userId: string | null;
+  refreshKey: number;
+}) {
   const [signals, setSignals] = useState<Signal[]>([]);
+  const [error, setError] = useState("");
 
   useEffect(() => {
+    if (!userId) {
+      setSignals([]);
+      return;
+    }
+    let active = true;
     const supabase = createClient();
 
     async function loadSignals() {
-      const { data } = await supabase
+      const { data, error: queryError } = await supabase
         .from("ai_signals")
         .select("*")
+        .eq("user_id", userId)
         .order("created_at", { ascending: false })
         .limit(20);
 
-      if (data) {
-        setSignals(data as Signal[]);
+      if (!active) return;
+      if (queryError) {
+        setError("Unable to load AI signals.");
+        return;
       }
+      setError("");
+      setSignals(
+        (data ?? []).filter((row) => row.user_id === userId) as Signal[],
+      );
     }
 
-    loadSignals();
+    void loadSignals().catch(() => {
+      if (active) setError("Unable to load AI signals.");
+    });
+    const timer = window.setInterval(() => {
+      void loadSignals().catch(() => {
+        if (active) setError("Unable to load AI signals.");
+      });
+    }, 5000);
 
     const channel = supabase
       .channel("ai-signals")
@@ -41,26 +68,29 @@ export default function AISignalFeed() {
           event: "INSERT",
           schema: "public",
           table: "ai_signals",
+          filter: `user_id=eq.${userId}`,
         },
         (payload) => {
-          setSignals((current) => [
-            payload.new as Signal,
-            ...current,
-          ].slice(0, 20));
-        }
+          if (!active || payload.new.user_id !== userId) return;
+          setSignals((current) =>
+            [payload.new as Signal, ...current].slice(0, 20),
+          );
+        },
       )
       .subscribe();
 
     return () => {
-      supabase.removeChannel(channel);
+      active = false;
+      window.clearInterval(timer);
+      void supabase.removeChannel(channel);
     };
-  }, []);
+  }, [userId, refreshKey]);
 
   const stats = useMemo(() => {
     const total = signals.length;
     const executed = signals.filter((signal) => signal.executed).length;
     const holds = signals.filter(
-      (signal) => signal.action.toUpperCase() === "HOLD"
+      (signal) => signal.action.toUpperCase() === "HOLD",
     ).length;
 
     return {
@@ -81,10 +111,19 @@ export default function AISignalFeed() {
         </div>
 
         <span className="w-fit rounded-full border border-emerald-400/30 bg-emerald-400/10 px-3 py-1 text-xs font-bold text-emerald-300">
-          ● LIVE
+          {error
+            ? "Unavailable"
+            : userId
+              ? "Per-user journal"
+              : "Sign in required"}
         </span>
       </div>
 
+      {error && (
+        <p role="alert" className="mt-3 text-red-300">
+          {error}
+        </p>
+      )}
       <div className="mt-6 grid gap-3 sm:grid-cols-3">
         <StatCard label="Recent Signals" value={stats.total} />
         <StatCard label="Executed" value={stats.executed} />
@@ -93,17 +132,15 @@ export default function AISignalFeed() {
 
       <div className="mt-6 space-y-3">
         {signals.length === 0 ? (
-          <p className="text-slate-400">
-            Waiting for AI decisions...
-          </p>
+          <p className="text-slate-400">Waiting for AI decisions...</p>
         ) : (
           signals.map((signal) => {
             const action = signal.action.toUpperCase();
             const status = signal.executed
               ? "Executed"
               : action === "BUY"
-              ? "Blocked"
-              : "Observed";
+                ? "Blocked"
+                : "Observed";
 
             return (
               <div
@@ -123,8 +160,8 @@ export default function AISignalFeed() {
                       action === "BUY"
                         ? "font-bold text-emerald-300"
                         : action === "SELL"
-                        ? "font-bold text-red-300"
-                        : "font-bold text-amber-300"
+                          ? "font-bold text-red-300"
+                          : "font-bold text-amber-300"
                     }
                   >
                     {action}
@@ -133,25 +170,19 @@ export default function AISignalFeed() {
 
                 <div className="mt-4 grid gap-3 sm:grid-cols-2">
                   <div className="rounded-xl bg-white/[0.03] p-3">
-                    <p className="text-xs text-slate-500">
-                      Confidence
-                    </p>
-                    <p className="mt-1 font-bold">
-                      {signal.confidence}%
-                    </p>
+                    <p className="text-xs text-slate-500">Confidence</p>
+                    <p className="mt-1 font-bold">{signal.confidence}%</p>
                   </div>
 
                   <div className="rounded-xl bg-white/[0.03] p-3">
-                    <p className="text-xs text-slate-500">
-                      Outcome
-                    </p>
+                    <p className="text-xs text-slate-500">Outcome</p>
                     <p
                       className={
                         signal.executed
                           ? "mt-1 font-bold text-emerald-300"
                           : action === "BUY"
-                          ? "mt-1 font-bold text-red-300"
-                          : "mt-1 font-bold text-slate-300"
+                            ? "mt-1 font-bold text-red-300"
+                            : "mt-1 font-bold text-slate-300"
                       }
                     >
                       {status}
@@ -160,9 +191,7 @@ export default function AISignalFeed() {
                 </div>
 
                 <div className="mt-4 rounded-xl bg-white/[0.03] p-3">
-                  <p className="text-xs text-slate-500">
-                    Reasoning
-                  </p>
+                  <p className="text-xs text-slate-500">Reasoning</p>
                   <p className="mt-2 text-sm text-slate-300">
                     {signal.reason || "No reasoning recorded."}
                   </p>
@@ -176,13 +205,7 @@ export default function AISignalFeed() {
   );
 }
 
-function StatCard({
-  label,
-  value,
-}: {
-  label: string;
-  value: number;
-}) {
+function StatCard({ label, value }: { label: string; value: number }) {
   return (
     <div className="rounded-2xl border border-white/10 bg-black/20 p-4">
       <p className="text-xs text-slate-500">{label}</p>

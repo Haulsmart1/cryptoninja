@@ -1,7 +1,9 @@
-﻿from collections.abc import Callable
+import math
+from collections.abc import Callable
 from typing import Any
 
 from analysis import analyze_market
+from config import settings
 from models.decision import TradingDecision
 from risk.sizing import (
     calculate_position_size,
@@ -17,13 +19,13 @@ class DecisionEngine:
     def __init__(
         self,
         analyzer: Analyzer = analyze_market,
-        starting_balance_gbp: float = 10_000.0,
+        starting_balance_gbp: float | None = None,
         max_position_percent: float = 2.5,
         stop_loss_percent: float = 2.0,
         take_profit_percent: float = 4.0,
     ) -> None:
         self.analyzer = analyzer
-        self.starting_balance_gbp = starting_balance_gbp
+        self.starting_balance_gbp = settings.starting_balance_gbp if starting_balance_gbp is None else starting_balance_gbp
         self.max_position_percent = max_position_percent
         self.stop_loss_percent = stop_loss_percent
         self.take_profit_percent = take_profit_percent
@@ -34,7 +36,8 @@ class DecisionEngine:
         default: float = 0.0,
     ) -> float:
         try:
-            return float(value)
+            number = float(value)
+            return number if math.isfinite(number) else default
         except (TypeError, ValueError):
             return default
 
@@ -131,6 +134,8 @@ class DecisionEngine:
             risk_score=risk_score,
         )
 
+        if price <= 0 or sma20 <= 0 or not 0 <= confidence <= 100:
+            action = "HOLD"
         position_size_gbp = 0.0
 
         if action == "BUY":
@@ -174,6 +179,10 @@ class DecisionEngine:
             reasons.append(
                 f"Price is {relation} SMA20."
             )
+
+        if price <= 0 or sma20 <= 0 or not 0 <= confidence <= 100:
+            reasons.append("Invalid price, moving average or confidence; no execution allowed.")
+            confidence = max(0, min(confidence, 100))
 
         return TradingDecision(
             symbol=normalized_symbol,

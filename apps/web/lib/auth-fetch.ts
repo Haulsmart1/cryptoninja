@@ -2,7 +2,7 @@ import { createClient } from "./supabase-browser";
 
 export async function authFetch(
   input: RequestInfo | URL,
-  init: RequestInit = {}
+  init: RequestInit = {},
 ): Promise<Response> {
   const supabase = createClient();
 
@@ -11,30 +11,23 @@ export async function authFetch(
     error,
   } = await supabase.auth.getSession();
 
-
   if (error) {
-    throw new Error(
-      `Unable to read authentication session: ${error.message}`
-    );
+    throw new Error(`Unable to read authentication session: ${error.message}`);
   }
 
   if (!session?.access_token) {
-    throw new Error(
-      "Your session has expired. Please sign in again."
-    );
+    throw new Error("Your session has expired. Please sign in again.");
   }
 
   const headers = new Headers(init.headers);
 
-  headers.set(
-    "Authorization",
-    `Bearer ${session.access_token}`
-  );
+  headers.set("Authorization", `Bearer ${session.access_token}`);
 
   headers.set("Accept", "application/json");
 
   return fetch(input, {
     ...init,
     headers,
+    signal: init.signal ?? AbortSignal.timeout(65_000),
   });
 }
