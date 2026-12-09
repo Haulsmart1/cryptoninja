@@ -39,6 +39,39 @@ jobs:
           name: android-review-apk
           path: apps/mobile/platforms/android/app/build/outputs/apk/debug/app-debug.apk
           retention-days: 1
+      - name: Check Play bundle configuration
+        id: play
+        run: |
+          python - <<'PY'
+          import os
+          from pathlib import Path
+          from prepare_play import APPROVED_ORIGIN, prepare
+          if APPROVED_ORIGIN is None:
+              print("::notice::Release AAB pending verified paper-only HTTPS origin")
+          else:
+              prepare(Path("play-build"), APPROVED_ORIGIN)
+              with open(os.environ["GITHUB_OUTPUT"], "a") as output:
+                  print("ready=true", file=output)
+          PY
+      - name: Build unsigned Play bundle
+        if: steps.play.outputs.ready == 'true'
+        working-directory: apps/mobile/play-build
+        run: |
+          npm ci --ignore-scripts
+          npm run bundle
+          python - <<'PY'
+          from zipfile import ZipFile
+          with ZipFile("platforms/android/app/build/outputs/bundle/release/app-release.aab") as bundle:
+              assert "base/manifest/AndroidManifest.xml" in bundle.namelist()
+              assert not any(n.startswith("META-INF/") and n.endswith((".RSA", ".DSA", ".EC")) for n in bundle.namelist())
+          PY
+      - uses: actions/upload-artifact@v4
+        if: steps.play.outputs.ready == 'true'
+        with:
+          name: android-release-unsigned
+          path: apps/mobile/play-build/platforms/android/app/build/outputs/bundle/release/app-release.aab
+          if-no-files-found: error
+          retention-days: 1
   ios:
     runs-on: macos-15
     timeout-minutes: 25
