@@ -41,16 +41,16 @@ jobs:
           retention-days: 1
       - name: Prepare offline Android QA
         run: |
-          python device/prepare.py android device-build
-          cd device-build
+          python device/prepare.py android ../qa-device-build
+          cd ../qa-device-build
           npm ci --ignore-scripts
           npx --no-install cordova prepare android
-          python ../device/remove_internet.py
+          python ../mobile/device/remove_internet.py
           cd platforms/android
           gradle :app:bundleRelease
       - name: Verify and protect unsigned QA bundle
         run: |
-          bundle=device-build/platforms/android/app/build/outputs/bundle/release/app-release.aab
+          bundle=../qa-device-build/platforms/android/app/build/outputs/bundle/release/app-release.aab
           python device/check_bundle.py "$bundle"
           openssl cms -encrypt -binary -aes256 -outform DER -in "$bundle" -out android-qa.aab.cms device/recipient.pem
       - uses: actions/upload-artifact@v4
@@ -72,12 +72,12 @@ jobs:
           xcode-version: '26.2'
       - name: Prepare offline iOS QA
         run: |
-          python3 device/prepare.py ios device-build
-          cd device-build
+          python3 device/prepare.py ios ../qa-device-build
+          cd ../qa-device-build
           npm ci --ignore-scripts
           npx --no-install cordova prepare ios
       - name: Compile and launch offline iOS simulator app
-        working-directory: apps/mobile/device-build
+        working-directory: apps/qa-device-build
         run: |
           xcodebuild -workspace platforms/ios/App.xcworkspace -scheme App -configuration Debug -destination 'generic/platform=iOS Simulator' -derivedDataPath build CODE_SIGNING_ALLOWED=NO build
           app="build/Build/Products/Debug-iphonesimulator/Crypto Ninja QA.app"
@@ -89,7 +89,7 @@ jobs:
           xcrun simctl install "$device" "$app"
           xcrun simctl launch "$device" app.cryptoninja.ios
       - name: Verify unsigned Release device archive
-        working-directory: apps/mobile/device-build
+        working-directory: apps/qa-device-build
         run: |
           xcodebuild -workspace platforms/ios/App.xcworkspace -scheme App -configuration Release -destination 'generic/platform=iOS' -archivePath device.xcarchive CODE_SIGNING_ALLOWED=NO archive
           app="device.xcarchive/Products/Applications/Crypto Ninja QA.app"
@@ -97,11 +97,12 @@ jobs:
           test "$(plutil -extract CFBundleSupportedPlatforms.0 raw "$app/Info.plist")" = iPhoneOS
           cmp www/index.html "$app/www/index.html"
           test ! -e "$app/embedded.mobileprovision"
+          python3 ../mobile/device/signability.py
           ditto -c -k --keepParent device.xcarchive device.zip
-          openssl cms -encrypt -binary -aes256 -outform DER -in device.zip -out ios-qa.zip.cms ../device/recipient.pem
+          openssl cms -encrypt -binary -aes256 -outform DER -in device.zip -out ios-qa.zip.cms ../mobile/device/recipient.pem
       - uses: actions/upload-artifact@v4
         with:
           name: ios-offline-qa-device-archive-encrypted
-          path: apps/mobile/device-build/ios-qa.zip.cms
+          path: apps/qa-device-build/ios-qa.zip.cms
           if-no-files-found: error
           retention-days: 7
