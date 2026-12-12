@@ -106,7 +106,8 @@ export default async function HomePage({
 
       <section className="mx-auto max-w-7xl px-6 py-8">
         <nav className="flex items-center justify-between">
-          <Link href="/" className="text-2xl font-black">
+          <Link href="/" className="inline-flex items-center gap-3 text-2xl font-black">
+            <img src="/crypto-ninja-192.png" alt="" width="48" height="48" className="h-12 w-12 rounded-xl" />
             CryptoNinja <span className="text-cyan-300">AI</span>
           </Link>
 
