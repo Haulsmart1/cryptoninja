@@ -4,6 +4,7 @@ import test from "node:test";
 import ts from "typescript";
 import * as flow from "./auth-flow.mjs";
 import * as verification from "./email-verification.mjs";
+import * as isolation from "./qa-isolation.mjs";
 
 // Execute the actual route with only framework/network boundaries replaced.
 // No hosted auth calls, email, accounts or trading actions occur in this suite.
@@ -33,12 +34,13 @@ function routeHarness({ error = null, configured = true } = {}) {
     "next/server": { NextResponse: { redirect: url => ({ location: url.toString() }) } },
     "../../../lib/auth-flow.mjs": flow,
     "../../../lib/email-verification.mjs": verification,
+    "../../../lib/qa-isolation.mjs": isolation,
   };
   const exports = {};
   new Function("require", "exports", "process", "console", compiled)(
     name => { assert.ok(modules[name], `Unexpected import ${name}`); return modules[name]; },
     exports,
-    { env: configured ? { NEXT_PUBLIC_SUPABASE_URL: "https://test.supabase.co", NEXT_PUBLIC_SUPABASE_ANON_KEY: "test-public-key" } : {} },
+    { env: configured ? { NEXT_PUBLIC_SUPABASE_URL: "https://runttiathywsxocuzwow.supabase.co", NEXT_PUBLIC_SUPABASE_ANON_KEY: "test-public-key" } : {} },
     { error: () => {} },
   );
   return { get: url => exports.GET(new Request(url)), calls, cookies };

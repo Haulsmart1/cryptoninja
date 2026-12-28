@@ -23,6 +23,13 @@ def _load_user_trades(user_id: str) -> list[dict[str, Any]]:
     if not settings.supabase_url or not settings.supabase_service_key:
         raise RuntimeError("Supabase is not configured.")
 
+    from isolation import assert_engine_qa_configuration
+
+    assert_engine_qa_configuration(
+        settings.supabase_url,
+        settings.supabase_service_key,
+    )
+
     headers = {
         "apikey": settings.supabase_service_key,
         "Authorization": (
@@ -32,7 +39,7 @@ def _load_user_trades(user_id: str) -> list[dict[str, Any]]:
 
     params = {
         "select": (
-            "id,symbol,side,quantity,price,value_gbp,"
+            "id,engine_trade_id,symbol,side,quantity,price,value_gbp,"
             "status,cash_gbp,created_at,user_id"
         ),
         "user_id": f"eq.{user_id}",
@@ -52,8 +59,13 @@ def _load_user_trades(user_id: str) -> list[dict[str, Any]]:
     response.raise_for_status()
 
     data = response.json()
+    rows = data if isinstance(data, list) else []
 
-    return data if isinstance(data, list) else []
+    return [
+        row
+        for row in rows
+        if str(row.get("user_id") or "") == user_id
+    ]
 
 
 def get_portfolio_summary(user_id: str) -> dict:

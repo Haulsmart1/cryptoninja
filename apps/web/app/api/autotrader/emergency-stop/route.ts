@@ -12,6 +12,13 @@ export async function POST(request: NextRequest) {
     );
   }
 
+  if (engineUrl.toLowerCase().includes("cryptoninja-o0cg.onrender.com")) {
+    return NextResponse.json(
+      { error: "QA web app refuses the production trading engine." },
+      { status: 503 }
+    );
+  }
+
   try {
     const response = await fetch(
       `${engineUrl}/autotrader/emergency-stop`,

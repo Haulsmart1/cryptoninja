@@ -3,6 +3,7 @@ import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
 import { safeRedirectPath } from "../../../lib/auth-flow.mjs";
 import { callbackErrorCode, verifyEmailCallback } from "../../../lib/email-verification.mjs";
+import { qaIsolationError } from "../../../lib/qa-isolation.mjs";
 
 export async function GET(request: Request) {
   const requestUrl = new URL(request.url);
@@ -37,7 +38,7 @@ export async function GET(request: Request) {
   const supabaseAnonKey =
     process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
 
-  if (!supabaseUrl || !supabaseAnonKey) {
+  if (!supabaseUrl || !supabaseAnonKey || qaIsolationError(process.env)) {
     return NextResponse.redirect(
       new URL(
         "/login?auth_error=missing_configuration",

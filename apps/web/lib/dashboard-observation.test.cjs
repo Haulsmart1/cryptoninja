@@ -30,6 +30,7 @@ function harness(healthReplies, tradeReplies = [{ data: [], error: null }]) {
     };
     if (name.endsWith('supabase-browser')) return { createClient: () => ({ from: () => query }) };
     if (name.endsWith('auth-fetch')) return { authFetch: async () => new Response('', { status: 503 }) };
+    if (name.includes('auth-session-guard')) return { browserSignOutGuard: { beginSignOut() {}, endSignOut() {}, noteOwner() {}, shouldIgnoreSessionClear() { return false; } } };
     if (name === 'next/link') return { default: ({ children }) => React.createElement('span', null, children) };
     if (name.includes('/components/')) return { default: () => null };
     throw new Error(`Unexpected import ${name}`);

@@ -36,6 +36,19 @@ async def require_user_id(
             detail="Supabase authentication is not configured.",
         )
 
+    from isolation import IsolationError, assert_engine_qa_configuration
+
+    try:
+        assert_engine_qa_configuration(
+            settings.supabase_url,
+            settings.supabase_service_key,
+        )
+    except IsolationError as error:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail=str(error),
+        ) from error
+
     headers = {
         "apikey": settings.supabase_service_key,
         "Authorization": f"Bearer {token.strip()}",
@@ -54,12 +67,9 @@ async def require_user_id(
         ) from error
 
     if response.status_code != 200:
-        print("Supabase auth status:", response.status_code)
-        print("Supabase auth body:", response.text)
-
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
-            detail=f"Supabase auth failed ({response.status_code})",
+            detail="Authenticated session is required.",
         )
 
     user = response.json()

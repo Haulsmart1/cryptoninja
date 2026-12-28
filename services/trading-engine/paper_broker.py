@@ -28,6 +28,7 @@ class PaperBroker:
         if not isfinite(max_trade_size_gbp) or not 0 < max_trade_size_gbp <= 1:
             raise ValueError("Paper order cap must be greater than £0 and no more than £1.")
 
+        self.starting_balance_gbp = starting_balance_gbp
         self.cash_gbp = starting_balance_gbp
         self.max_trade_size_gbp = max_trade_size_gbp
         self.positions: dict[str, float] = {}
@@ -92,3 +93,34 @@ class PaperBroker:
 
         self.trades.append(trade)
         return trade
+
+    def apply_saved_fill(
+        self,
+        trade_id: str,
+        symbol: str,
+        side: str,
+        quantity: float,
+        price: float,
+        reason: str,
+        created_at: str,
+    ) -> PaperTrade:
+        trade = self.execute_trade(
+            symbol=symbol,
+            side=side,
+            quantity=quantity,
+            price=price,
+            reason=reason,
+        )
+        saved = PaperTrade(
+            id=trade_id or trade.id,
+            symbol=trade.symbol,
+            side=trade.side,
+            quantity=trade.quantity,
+            price=trade.price,
+            value_gbp=trade.value_gbp,
+            status=trade.status,
+            reason=trade.reason,
+            created_at=created_at or trade.created_at,
+        )
+        self.trades[-1] = saved
+        return saved

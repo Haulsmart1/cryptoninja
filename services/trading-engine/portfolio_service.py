@@ -287,13 +287,20 @@ class SupabaseTradeLoader:
         self,
         supabase_url: str,
         service_key: str,
+        user_id: str | None = None,
     ) -> None:
         self.supabase_url = (
             supabase_url.rstrip("/")
         )
         self.service_key = service_key
+        self.user_id = user_id
 
     def __call__(self) -> list[dict[str, Any]]:
+        if not self.user_id:
+            raise ValueError(
+                "user_id is required to load paper trades."
+            )
+
         if (
             not self.supabase_url
             or not self.service_key
@@ -309,10 +316,11 @@ class SupabaseTradeLoader:
 
         params = {
             "select": (
-                "id,symbol,side,quantity,"
+                "id,engine_trade_id,symbol,side,quantity,"
                 "price,value_gbp,status,"
-                "cash_gbp,created_at"
+                "cash_gbp,created_at,user_id"
             ),
+            "user_id": f"eq.{self.user_id}",
             "order": "created_at.asc",
         }
 

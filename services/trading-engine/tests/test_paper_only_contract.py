@@ -18,6 +18,9 @@ class PaperOnlyContractTests(unittest.TestCase):
     def test_non_paper_mode_is_rejected_at_startup(self):
         with self.assertRaises(ValidationError):
             Settings(paper_trading=False, _env_file=None)
+        with self.assertRaises(ValidationError):
+            Settings(paper_trading="false", _env_file=None)
+        self.assertTrue(Settings(paper_trading="true", _env_file=None).paper_trading)
 
     def test_bankroll_over_ten_pounds_is_rejected_at_startup(self):
         with self.assertRaises(ValidationError):

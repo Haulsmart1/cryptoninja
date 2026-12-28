@@ -6,12 +6,14 @@ import AICommandCenter from "../../components/AICommandCenter";
 import MarketIntelligence from "../../components/MarketIntelligence";
 import AIWatchlist from "../../components/AIWatchlist";
 import AutoTraderPanel from "../../components/AutoTraderPanel";
+import PaperOrderPanel from "../../components/PaperOrderPanel";
 import AIReasoningPanel from "../../components/AIReasoningPanel";
 import AISignalFeed from "../../components/AISignalFeed";
 import PortfolioChart from "../../components/PortfolioChart";
 import EquityCurve from "../../components/EquityCurve";
 import { createClient } from "../../lib/supabase-browser";
 import { authFetch } from "../../lib/auth-fetch";
+import { browserSignOutGuard } from "../../lib/auth-session-guard.mjs";
 
 type EngineHealth = {
   status: string;
@@ -94,13 +96,18 @@ export default function DashboardPage() {
       const { data: identity, error: identityError } = await client.auth.getUser();
       if (!current()) return;
       if (identityError || identity.user?.id !== operation.owner) throw new Error("Identity changed");
-      const { error } = await client.auth.signOut({ scope: "local" });
-      if (!current()) return;
-      if (error) throw new Error("Sign-out unavailable");
-      const { data, error: sessionError } = await client.auth.getSession();
-      if (!current()) return;
-      if (sessionError || data.session !== null) throw new Error("Sign-out not confirmed");
-      window.location.assign("/login");
+      browserSignOutGuard.beginSignOut(operation.owner);
+      try {
+        const { error } = await client.auth.signOut({ scope: "local" });
+        if (!current()) return;
+        if (error) throw new Error("Sign-out unavailable");
+        const { data, error: sessionError } = await client.auth.getSession();
+        if (!current()) return;
+        if (sessionError || data.session !== null) throw new Error("Sign-out not confirmed");
+        window.location.assign("/login");
+      } finally {
+        browserSignOutGuard.endSignOut();
+      }
     } catch {
       if (current()) {
         setSignOutMessage("Sign-out could not be confirmed. Reload to check your session.");
@@ -162,7 +169,7 @@ export default function DashboardPage() {
     return () => { pending = false; clearTimeout(timer); };
   }, [revision]);
 
-  if (!owner) return <main className="mx-auto max-w-xl px-6 py-16"><p role="status">{
+  if (!owner) return <main className="mx-auto min-h-screen max-w-xl bg-[#020617] px-6 py-16 text-white"><p role="status">{
     signOutRequest.current ? "Sign-out is pending or unconfirmed. Reload to check your session before signing in again." : identity === "checking" ? "Checking your account..." : identity === "signed-out" ? "Sign in to view your dashboard." : "Account verification unavailable. Reload to retry."
   }</p>{signOutMessage && <p role="alert">{signOutMessage}</p>}{!signOutRequest.current && <Link href="/login">Sign in</Link>}</main>;
   return <><div className="mx-auto max-w-7xl px-6 pt-6"><button type="button" disabled={signingOut} onClick={() => void signOut()} className="rounded-xl border border-white/10 px-4 py-2 disabled:opacity-50">{signingOut ? signOutMessage ? "Sign-out unavailable" : "Signing out..." : "Sign out of this browser"}</button>{signOutMessage && <p role="alert">{signOutMessage}</p>}</div><DashboardContent key={`${owner}:${revision}`} /></>;
@@ -407,6 +414,8 @@ function DashboardContent() {
         <div className="mt-8">
           <AutoTraderPanel />
         </div>
+
+        <PaperOrderPanel online={online} onFilled={refreshAll} />
         </div>
         </div>
 

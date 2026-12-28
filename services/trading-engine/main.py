@@ -1,15 +1,19 @@
-from collections.abc import Callable
+from math import isfinite
 
-from fastapi import Depends, FastAPI
+from fastapi import Depends, FastAPI, HTTPException
+from fastapi.responses import JSONResponse
+from pydantic import BaseModel, Field
 
 from analysis import analyze_market
 from auth import require_user_id
 from auto_trader import auto_traders
 from config import settings
 from decision_engine import make_decision
+from isolation import IsolationError, assert_engine_qa_configuration
+from ledger import restore_broker
 from market_data import get_btc_price
 from paper_broker import PaperBroker
-from portfolio import get_portfolio_summary
+from portfolio import _load_user_trades, get_portfolio_summary
 from risk_engine import RiskEngine
 from supabase_client import SupabaseLogger
 
@@ -27,30 +31,66 @@ logger = SupabaseLogger(
     settings.supabase_service_key,
 )
 
-brokers: dict[str, PaperBroker] = {}
+
+class PaperOrderRequest(BaseModel):
+    symbol: str = Field(default="BTC-GBP", min_length=3)
+    side: str = Field(default="buy")
+    amount_gbp: float
+    user_id: str | None = None
+    userId: str | None = None
 
 
-def get_user_broker(user_id: str) -> PaperBroker:
-    portfolio = get_portfolio_summary(user_id)
-
-    broker = brokers.get(user_id)
-
-    if broker is None:
-        broker = PaperBroker(settings.starting_balance_gbp)
-        brokers[user_id] = broker
-
-    broker.cash_gbp = float(
-        portfolio.get(
-            "cash",
-            settings.starting_balance_gbp,
+def qa_ready() -> None:
+    try:
+        assert_engine_qa_configuration(
+            settings.supabase_url,
+            settings.supabase_service_key,
         )
+    except IsolationError as error:
+        raise HTTPException(status_code=503, detail=str(error)) from error
+
+
+def load_user_broker(user_id: str) -> PaperBroker:
+    return restore_broker(
+        _load_user_trades(user_id),
+        settings.starting_balance_gbp,
+        settings.max_trade_size_gbp,
     )
 
-    return broker
+
+async def persist_fill(user_id: str, broker: PaperBroker, trade) -> dict:
+    try:
+        saved = await logger.log_paper_trade(
+            user_id,
+            trade.__dict__,
+            broker.cash_gbp,
+        )
+    except Exception as error:
+        raise HTTPException(
+            status_code=503,
+            detail="Paper fill was not saved. The ledger is unchanged.",
+        ) from error
+
+    portfolio_after = get_portfolio_summary(user_id)
+    try:
+        await logger.log_portfolio_snapshot(user_id, portfolio_after)
+    except Exception:
+        # Cash and history come from paper_trade_logs. A snapshot miss is
+        # reported by later reads rather than inventing an unsaved fill.
+        pass
+
+    return {
+        "executed": True,
+        "trade": trade.__dict__,
+        "cash_gbp": portfolio_after["cash"],
+        "saved": saved,
+        "portfolio": portfolio_after,
+    }
 
 
 @app.get("/")
 def root():
+    qa_ready()
     return {
         "name": settings.app_name,
         "environment": settings.environment,
@@ -61,6 +101,16 @@ def root():
 
 @app.get("/health")
 def health():
+    try:
+        qa_ready()
+    except HTTPException:
+        return JSONResponse(
+            {
+                "status": "unready",
+                "paper_trading": True,
+            },
+            status_code=503,
+        )
     return {
         "status": "healthy",
         "paper_trading": settings.paper_trading,
@@ -69,6 +119,7 @@ def health():
 
 @app.get("/market/btc")
 def market_btc():
+    qa_ready()
     return {
         "symbol": "BTC-GBP",
         "price": get_btc_price(),
@@ -77,11 +128,13 @@ def market_btc():
 
 @app.get("/analysis/{symbol}")
 def analysis(symbol: str):
+    qa_ready()
     return analyze_market(symbol.upper())
 
 
 @app.get("/decision/{symbol}")
 def decision(symbol: str):
+    qa_ready()
     return make_decision(symbol.upper())
 
 
@@ -89,7 +142,20 @@ def decision(symbol: str):
 def portfolio(
     user_id: str = Depends(require_user_id),
 ):
+    qa_ready()
     return get_portfolio_summary(user_id)
+
+
+@app.get("/paper/history")
+def paper_history(
+    user_id: str = Depends(require_user_id),
+):
+    qa_ready()
+    trades = _load_user_trades(user_id)
+    return {
+        "trades": trades,
+        "cash_gbp": get_portfolio_summary(user_id)["cash"],
+    }
 
 
 async def execute_paper_decision(
@@ -234,15 +300,24 @@ async def execute_paper_decision(
             "reason": risk_decision.reason,
         }
 
-    broker = get_user_broker(user_id)
+    broker = load_user_broker(user_id)
 
-    trade = broker.execute_trade(
-        symbol=signal["symbol"],
-        side=signal["side"],
-        quantity=signal["quantity"],
-        price=signal["price"],
-        reason=signal["reason"],
-    )
+    try:
+        trade = broker.execute_trade(
+            symbol=signal["symbol"],
+            side=signal["side"],
+            quantity=signal["quantity"],
+            price=signal["price"],
+            reason=signal["reason"],
+        )
+    except ValueError as error:
+        return {
+            "executed": False,
+            "reason": str(error),
+            "decision": decision_data,
+        }
+
+    result = await persist_fill(user_id, broker, trade)
 
     await logger.log_ai_signal(
         user_id,
@@ -257,31 +332,88 @@ async def execute_paper_decision(
         executed=True,
     )
 
-    await logger.log_paper_trade(
-        user_id,
-        trade.__dict__,
-        broker.cash_gbp,
-    )
+    result["decision"] = decision_data
+    return result
 
-    portfolio_after = get_portfolio_summary(user_id)
 
-    await logger.log_portfolio_snapshot(
-        user_id,
-        portfolio_after,
-    )
+@app.post("/paper/order")
+async def place_paper_order(
+    payload: PaperOrderRequest,
+    user_id: str = Depends(require_user_id),
+):
+    qa_ready()
 
-    return {
-        "executed": True,
-        "decision": decision_data,
-        "trade": trade.__dict__,
-        "cash_gbp": portfolio_after["cash"],
-    }
+    if payload.user_id or payload.userId:
+        raise HTTPException(
+            status_code=400,
+            detail="Client-supplied user ids are not accepted.",
+        )
+
+    symbol = payload.symbol.strip().upper()
+    side = payload.side.strip().lower()
+    amount = float(payload.amount_gbp)
+
+    if symbol != "BTC-GBP":
+        raise HTTPException(
+            status_code=400,
+            detail="Only BTC-GBP paper orders are supported.",
+        )
+    if side not in {"buy", "sell"}:
+        raise HTTPException(
+            status_code=400,
+            detail="Paper order side must be buy or sell.",
+        )
+    if not isfinite(amount) or amount <= 0:
+        raise HTTPException(
+            status_code=400,
+            detail="Paper order amount must be a positive number of pounds.",
+        )
+    if amount > float(settings.max_trade_size_gbp):
+        raise HTTPException(
+            status_code=400,
+            detail="Paper order exceeds the £1 simulated order cap.",
+        )
+
+    price = float(get_btc_price())
+    if not isfinite(price) or price <= 0:
+        raise HTTPException(
+            status_code=503,
+            detail="Paper market price is unavailable.",
+        )
+
+    quantity = round(amount / price, 8)
+    if quantity * price > float(settings.max_trade_size_gbp):
+        quantity = round(
+            float(settings.max_trade_size_gbp) / price,
+            8,
+        )
+    broker = load_user_broker(user_id)
+
+    try:
+        trade = broker.execute_trade(
+            symbol=symbol,
+            side=side,
+            quantity=quantity,
+            price=price,
+            reason=f"User simulated {side} of £{amount:.2f}.",
+        )
+    except ValueError as error:
+        raise HTTPException(status_code=400, detail=str(error)) from error
+
+    if trade.value_gbp > float(settings.max_trade_size_gbp) + 1e-9:
+        raise HTTPException(
+            status_code=400,
+            detail="Paper order exceeds the £1 simulated order cap.",
+        )
+
+    return await persist_fill(user_id, broker, trade)
 
 
 @app.post("/paper/run-once")
 async def run_paper_once(
     user_id: str = Depends(require_user_id),
 ):
+    qa_ready()
     portfolio_before = get_portfolio_summary(user_id)
 
     await logger.log_portfolio_snapshot(
@@ -301,6 +433,7 @@ async def run_paper_once(
 async def start_auto_trader(
     user_id: str = Depends(require_user_id),
 ):
+    qa_ready()
     trader = auto_traders.get(user_id)
 
     async def execute_for_user(decision_data: dict) -> dict:
@@ -316,6 +449,7 @@ async def start_auto_trader(
 async def stop_auto_trader(
     user_id: str = Depends(require_user_id),
 ):
+    qa_ready()
     return await auto_traders.get(user_id).stop()
 
 
@@ -323,6 +457,7 @@ async def stop_auto_trader(
 def emergency_stop_auto_trader(
     user_id: str = Depends(require_user_id),
 ):
+    qa_ready()
     return auto_traders.get(
         user_id
     ).trigger_emergency_stop()
@@ -332,6 +467,7 @@ def emergency_stop_auto_trader(
 def reset_emergency_stop(
     user_id: str = Depends(require_user_id),
 ):
+    qa_ready()
     return auto_traders.get(
         user_id
     ).reset_emergency_stop()
@@ -341,4 +477,5 @@ def reset_emergency_stop(
 def auto_trader_status(
     user_id: str = Depends(require_user_id),
 ):
+    qa_ready()
     return auto_traders.get(user_id).status()

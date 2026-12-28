@@ -16,6 +16,17 @@ export async function GET() {
     );
   }
 
+  if (configuredEngineUrl.toLowerCase().includes("cryptoninja-o0cg.onrender.com")) {
+    return NextResponse.json(
+      {
+        status: "offline",
+        paper_trading: true,
+        error: "QA web app refuses the production trading engine.",
+      },
+      { status: 503 }
+    );
+  }
+
   const engineUrl = configuredEngineUrl.trim().replace(/\/+$/, "");
   const healthUrl = `${engineUrl}/health`;
 

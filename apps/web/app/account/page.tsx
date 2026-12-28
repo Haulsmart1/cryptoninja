@@ -16,13 +16,13 @@ export default function AccountPage() {
           <h1 className="mt-4 text-4xl font-black">Account</h1>
 
           <p className="mt-3 text-slate-400">
-            User profiles, subscriptions and exchange connections will appear here.
+            Paper-only account. Billing, subscriptions and exchange connections are disabled.
           </p>
 
           <div className="mt-8 grid gap-4 md:grid-cols-2">
-            <Card label="Plan" value="Starter / Pending Stripe" />
+            <Card label="Plan" value="Paper beta / billing disabled" />
             <Card label="Trading Mode" value="Paper Trading" />
-            <Card label="Exchange" value="Coinbase coming soon" />
+            <Card label="Exchange" value="No exchange connection" />
             <Card label="Security" value="Magic Link enabled" />
           </div>
 

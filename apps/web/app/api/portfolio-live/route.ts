@@ -1,44 +1,62 @@
 ﻿import { NextResponse } from "next/server";
-import { createClient } from "@supabase/supabase-js";
+import { createSupabaseServerClient } from "../../../lib/supabase-server";
 
-const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!;
-const supabaseKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!;
+export const dynamic = "force-dynamic";
 
 export async function GET() {
-  const supabase = createClient(supabaseUrl, supabaseKey);
+  try {
+    const supabase = await createSupabaseServerClient();
+    const {
+      data: { user },
+      error: authError,
+    } = await supabase.auth.getUser();
 
-  const { data, error } = await supabase
-    .from("portfolio_history")
-    .select("portfolio_value,cash,invested,unrealized_pnl,btc_price,created_at")
-    .order("created_at", { ascending: false })
-    .limit(1)
-    .single();
+    if (authError || !user) {
+      return NextResponse.json(
+        { error: "Authentication is required." },
+        { status: 401 },
+      );
+    }
 
-  if (error || !data) {
+    const { data, error } = await supabase
+      .from("portfolio_history")
+      .select("portfolio_value,cash,invested,unrealized_pnl,btc_price,created_at")
+      .eq("user_id", user.id)
+      .order("created_at", { ascending: false })
+      .limit(1)
+      .maybeSingle();
+
+    if (error || !data) {
+      return NextResponse.json({
+        cash: 10,
+        invested: 0,
+        market_value: 0,
+        portfolio_value: 10,
+        unrealized_pnl: 0,
+        return_percent: 0,
+        btc_price: 0,
+      });
+    }
+
+    const startingBalance = 10;
+    const portfolioValue = Number(data.portfolio_value || 0);
+    const invested = Number(data.invested || 0);
+    const cash = Number(data.cash || 0);
+
     return NextResponse.json({
-      cash: 0,
-      invested: 0,
-      market_value: 0,
-      portfolio_value: 0,
-      unrealized_pnl: 0,
-      return_percent: 0,
-      btc_price: 0,
+      cash,
+      invested,
+      market_value: Math.max(portfolioValue - cash, 0),
+      portfolio_value: portfolioValue,
+      unrealized_pnl: Number(data.unrealized_pnl || 0),
+      return_percent: ((portfolioValue - startingBalance) / startingBalance) * 100,
+      btc_price: Number(data.btc_price || 0),
+      created_at: data.created_at,
     });
+  } catch {
+    return NextResponse.json(
+      { error: "QA configuration is missing or not isolated." },
+      { status: 503 },
+    );
   }
-
-  const startingBalance = 10000;
-  const portfolioValue = Number(data.portfolio_value || 0);
-  const invested = Number(data.invested || 0);
-  const cash = Number(data.cash || 0);
-
-  return NextResponse.json({
-    cash,
-    invested,
-    market_value: Math.max(portfolioValue - cash, 0),
-    portfolio_value: portfolioValue,
-    unrealized_pnl: Number(data.unrealized_pnl || 0),
-    return_percent: ((portfolioValue - startingBalance) / startingBalance) * 100,
-    btc_price: Number(data.btc_price || 0),
-    created_at: data.created_at,
-  });
 }

@@ -1,6 +1,7 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import { canonicalAuthUrl } from "./lib/email-verification.mjs";
+import { qaIsolationError } from "./lib/qa-isolation.mjs";
 
 export async function middleware(request: NextRequest) {
   // Canonicalize before the login page creates a host-only verifier cookie.
@@ -12,13 +13,28 @@ export async function middleware(request: NextRequest) {
     request,
   });
 
+  const isolationError = qaIsolationError();
+  if (isolationError) {
+    return new NextResponse(isolationError, {
+      status: 503,
+      headers: {
+        "Cache-Control": "private, no-store",
+      },
+    });
+  }
+
   const supabaseUrl =
     process.env.NEXT_PUBLIC_SUPABASE_URL;
   const supabaseAnonKey =
     process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
 
   if (!supabaseUrl || !supabaseAnonKey) {
-    return response;
+    return new NextResponse("QA Supabase configuration is missing.", {
+      status: 503,
+      headers: {
+        "Cache-Control": "private, no-store",
+      },
+    });
   }
 
   const supabase = createServerClient(

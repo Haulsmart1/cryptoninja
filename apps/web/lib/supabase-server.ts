@@ -1,7 +1,10 @@
 ﻿import { createServerClient } from "@supabase/ssr";
 import { cookies } from "next/headers";
+import { assertQaIsolation } from "./qa-isolation.mjs";
 
 export async function createSupabaseServerClient() {
+  assertQaIsolation();
+
   const cookieStore = await cookies();
 
   return createServerClient(
