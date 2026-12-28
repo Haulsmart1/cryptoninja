@@ -41,3 +41,18 @@ jobs:
       - run: pip install -r requirements.txt
       - run: python -m compileall .
       - run: python -m unittest discover -s tests
+
+  mobile-config:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python3 -m unittest discover -s apps/mobile/device -p "test_*.py"
+      - run: |
+          PAPER_QA_ORIGIN=https://paper-qa.example.invalid python3 apps/mobile/device/prepare_connected.py android /tmp/qa-connected-android
+          PAPER_QA_ORIGIN=https://paper-qa.example.invalid python3 apps/mobile/device/prepare_connected.py ios /tmp/qa-connected-ios
+          python3 apps/mobile/device/check_connected.py /tmp/qa-connected-android android
+          python3 apps/mobile/device/check_connected.py /tmp/qa-connected-ios ios
+          python3 apps/mobile/prepare_play.py /tmp/qa-connected-play https://paper-qa.example.invalid

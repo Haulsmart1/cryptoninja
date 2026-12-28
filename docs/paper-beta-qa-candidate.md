@@ -48,3 +48,7 @@ Human email confirmation remains a GET of `/auth/confirm` plus an explicit same-
 ## Schema
 
 The candidate uses the existing `paper_trade_logs` ledger (`user_id`, `engine_trade_id`, fill fields, `cash_gbp`). No schema migration is required.
+
+## Connected mobile QA
+
+iOS `app.cryptoninja.ios` and Android `app.cryptoninja.android` connected device builds take the live paper-only HTTPS QA origin from `PAPER_QA_ORIGIN`. See `docs/mobile-connected-paper-qa.md`. Loopback review and offline device QA stay separate.

@@ -4,7 +4,8 @@
   "version": "0.1.0",
   "scripts": {
     "android": "cordova prepare android && cordova build android --debug",
-    "ios": "cordova prepare ios && xcodebuild -workspace platforms/ios/App.xcworkspace -scheme App -configuration Debug -sdk iphonesimulator -destination generic/platform=iOS\\ Simulator -derivedDataPath build CODE_SIGNING_ALLOWED=NO build"
+    "ios": "cordova prepare ios && xcodebuild -workspace platforms/ios/App.xcworkspace -scheme App -configuration Debug -sdk iphonesimulator -destination generic/platform=iOS\\ Simulator -derivedDataPath build CODE_SIGNING_ALLOWED=NO build",
+    "test:connected": "python3 device/test_connected.py"
   },
   "devDependencies": {
     "cordova": "13.0.0",
