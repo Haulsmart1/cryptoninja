@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<widget ios-CFBundleIdentifier="app.cryptoninja.ios" id="invalid.example.cryptoninja.review" version="0.1.0" xmlns="http://www.w3.org/ns/widgets">
+  <name>Crypto Ninja Review</name>
+  <description>Local simulator build of the Crypto Ninja web application.</description>
+  <content src="index.html" />
+  <allow-navigation href="http://127.0.0.1:3000/*" />
+  <platform name="android">
+    <edit-config file="app/src/main/AndroidManifest.xml" mode="merge" target="/manifest/application" xmlns:android="http://schemas.android.com/apk/res/android">
+      <application android:networkSecurityConfig="@xml/review_network" />
+    </edit-config>
+    <resource-file src="review_network.xml" target="app/src/main/res/xml/review_network.xml" />
+  </platform>
+  <platform name="ios">
+    <edit-config target="NSAppTransportSecurity" file="*-Info.plist" mode="merge">
+      <dict><key>NSAllowsLocalNetworking</key><true/></dict>
+    </edit-config>
+  </platform>
+</widget>

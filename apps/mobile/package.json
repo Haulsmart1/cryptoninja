@@ -1,0 +1,21 @@
+{
+  "name": "cryptoninja-mobile-review",
+  "private": true,
+  "version": "0.1.0",
+  "scripts": {
+    "android": "cordova prepare android && cordova build android --debug",
+    "ios": "cordova prepare ios && xcodebuild -workspace platforms/ios/App.xcworkspace -scheme App -configuration Debug -sdk iphonesimulator -destination generic/platform=iOS\\ Simulator -derivedDataPath build CODE_SIGNING_ALLOWED=NO build",
+    "test:connected": "python3 device/test_connected.py"
+  },
+  "devDependencies": {
+    "cordova": "13.0.0",
+    "cordova-android": "15.1.0",
+    "cordova-ios": "8.2.0"
+  },
+  "cordova": {
+    "platforms": [
+      "ios",
+      "android"
+    ]
+  }
+}
