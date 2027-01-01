@@ -1,0 +1,443 @@
+{
+  "product": "BTC-GBP",
+  "train_end": "2024-01-01",
+  "test_start": "2024-01-01",
+  "fee_rate": 0.012,
+  "slippage_rate": 0.0005,
+  "tuned": {
+    "trend": {
+      "name": "trend_20_100_3.5",
+      "params": {
+        "sma_fast": 20,
+        "sma_slow": 100,
+        "atr_mult": 3.5,
+        "vol_cap": 1.2
+      }
+    },
+    "tsmom": {
+      "name": "tsmom_60_0.15",
+      "params": {
+        "lookback": 60,
+        "vol_target": 0.15,
+        "sma_regime": 200
+      }
+    },
+    "donchian": {
+      "name": "donchian_20_10",
+      "params": {
+        "entry": 20,
+        "exit": 10,
+        "atr_mult": 3.0
+      }
+    },
+    "blend_weight_ml": 1.0,
+    "ml_threshold": 0.582903735214469
+  },
+  "ml_model": {
+    "weights": [
+      0.011573623926607957,
+      0.01225686289061244,
+      0.007938970217456282,
+      0.004772353918703029,
+      -0.006277588988739924,
+      -0.017024539324925436,
+      0.01920041883755467,
+      0.005353727436022837,
+      -0.016893756289684543,
+      0.02541937234726654,
+      0.0449693730490366
+    ],
+    "bias": 0.21443063979953167,
+    "mean": [
+      0.012224405439619555,
+      0.053858273732232766,
+      0.19125016562940766,
+      0.4652481495668934,
+      0.6992394427970842,
+      0.7314775339277214,
+      0.05090201077201791,
+      0.24917621704952428,
+      0.05872334643448698,
+      0.024902015421347262,
+      53.52753201118962
+    ],
+    "scale": [
+      0.09112236391655372,
+      0.21230715869348063,
+      0.453313908651896,
+      0.8296768871649745,
+      0.3250355057656205,
+      0.2512201857821087,
+      0.19020215057292758,
+      0.4939297851740039,
+      0.031174720438390865,
+      1.0684137999293342,
+      14.401942983794408
+    ],
+    "platt_a": 0.9601832162090713,
+    "platt_b": 0.07969690265930762,
+    "horizon": 10,
+    "l2": 1.0,
+    "feature_columns": [
+      "ret5",
+      "ret20",
+      "ret60",
+      "ret120",
+      "vol20",
+      "vol60",
+      "dist_sma50",
+      "dist_sma200",
+      "atr_pct",
+      "volume_z20",
+      "rsi14"
+    ]
+  },
+  "oos": [
+    {
+      "name": "cash",
+      "cagr": 0.0,
+      "max_drawdown": 0.0,
+      "sharpe": 0.0,
+      "sortino": 0.0,
+      "trades": 0,
+      "fees_paid": 0.0,
+      "win_rate": 0.0,
+      "exposure": 0.0,
+      "total_return": 0.0,
+      "final_equity": 10000.0
+    },
+    {
+      "name": "buy_and_hold",
+      "cagr": 0.0341,
+      "max_drawdown": -0.6392,
+      "sharpe": 0.307,
+      "sortino": 0.12,
+      "trades": 1,
+      "fees_paid": 118.58,
+      "win_rate": 0.0,
+      "exposure": 0.999,
+      "total_return": 0.106,
+      "final_equity": 11060.04
+    },
+    {
+      "name": "trend_20_100_3.5",
+      "cagr": -0.2456,
+      "max_drawdown": -0.6548,
+      "sharpe": -0.643,
+      "sortino": -0.157,
+      "trades": 34,
+      "fees_paid": 5946.79,
+      "win_rate": 0.176,
+      "exposure": 0.469,
+      "total_return": -0.5709,
+      "final_equity": 4290.78
+    },
+    {
+      "name": "tsmom_60_0.15",
+      "cagr": -0.2952,
+      "max_drawdown": -0.7186,
+      "sharpe": -0.893,
+      "sortino": -0.213,
+      "trades": 44,
+      "fees_paid": 6489.48,
+      "win_rate": 0.25,
+      "exposure": 0.418,
+      "total_return": -0.6502,
+      "final_equity": 3498.33
+    },
+    {
+      "name": "donchian_20_10",
+      "cagr": -0.1088,
+      "max_drawdown": -0.452,
+      "sharpe": -0.301,
+      "sortino": -0.053,
+      "trades": 19,
+      "fees_paid": 3743.97,
+      "win_rate": 0.474,
+      "exposure": 0.25,
+      "total_return": -0.2925,
+      "final_equity": 7075.17
+    },
+    {
+      "name": "mean_reversion_range",
+      "cagr": -0.0222,
+      "max_drawdown": -0.0724,
+      "sharpe": -0.744,
+      "sortino": -0.03,
+      "trades": 7,
+      "fees_paid": 567.05,
+      "win_rate": 0.429,
+      "exposure": 0.007,
+      "total_return": -0.0651,
+      "final_equity": 9348.83
+    },
+    {
+      "name": "ml_logistic",
+      "cagr": -0.0267,
+      "max_drawdown": -0.1934,
+      "sharpe": -0.253,
+      "sortino": -0.087,
+      "trades": 380,
+      "fees_paid": 879.95,
+      "win_rate": 0.761,
+      "exposure": 0.687,
+      "total_return": -0.0781,
+      "final_equity": 9219.33
+    },
+    {
+      "name": "combo_gate",
+      "cagr": -0.0267,
+      "max_drawdown": -0.1311,
+      "sharpe": -0.292,
+      "sortino": -0.059,
+      "trades": 235,
+      "fees_paid": 1228.45,
+      "win_rate": 0.715,
+      "exposure": 0.384,
+      "total_return": -0.0779,
+      "final_equity": 9220.87
+    },
+    {
+      "name": "combo_blend",
+      "cagr": -0.0784,
+      "max_drawdown": -0.268,
+      "sharpe": -1.016,
+      "sortino": -0.317,
+      "trades": 534,
+      "fees_paid": 2306.45,
+      "win_rate": 0.573,
+      "exposure": 0.901,
+      "total_return": -0.2173,
+      "final_equity": 7827.08
+    },
+    {
+      "name": "combo_division",
+      "cagr": -0.0275,
+      "max_drawdown": -0.1402,
+      "sharpe": -0.313,
+      "sortino": -0.063,
+      "trades": 211,
+      "fees_paid": 1461.62,
+      "win_rate": 0.754,
+      "exposure": 0.356,
+      "total_return": -0.0802,
+      "final_equity": 9197.89
+    }
+  ],
+  "sensitivity": [
+    {
+      "case": "trend_fee_0.006",
+      "name": "trend",
+      "cagr": -0.039,
+      "max_drawdown": -0.5081,
+      "sharpe": -0.137,
+      "sortino": -0.065,
+      "trades": 34,
+      "fees_paid": 3593.08,
+      "win_rate": 0.206,
+      "exposure": 0.128,
+      "total_return": -0.3547,
+      "final_equity": 6452.72
+    },
+    {
+      "case": "trend_fee_0.012",
+      "name": "trend",
+      "cagr": -0.074,
+      "max_drawdown": -0.6548,
+      "sharpe": -0.336,
+      "sortino": -0.157,
+      "trades": 34,
+      "fees_paid": 5946.79,
+      "win_rate": 0.176,
+      "exposure": 0.128,
+      "total_return": -0.5709,
+      "final_equity": 4290.78
+    },
+    {
+      "case": "trend_fee_0.02",
+      "name": "trend",
+      "cagr": -0.1187,
+      "max_drawdown": -0.7847,
+      "sharpe": -0.58,
+      "sortino": -0.265,
+      "trades": 34,
+      "fees_paid": 7855.05,
+      "win_rate": 0.176,
+      "exposure": 0.128,
+      "total_return": -0.751,
+      "final_equity": 2490.11
+    },
+    {
+      "case": "trend_atr_2.5",
+      "name": "trend",
+      "cagr": -0.1125,
+      "max_drawdown": -0.7959,
+      "sharpe": -0.57,
+      "sortino": -0.279,
+      "trades": 51,
+      "fees_paid": 7868.14,
+      "win_rate": 0.255,
+      "exposure": 0.123,
+      "total_return": -0.7311,
+      "final_equity": 2688.97
+    },
+    {
+      "case": "trend_atr_3.0",
+      "name": "trend",
+      "cagr": -0.1155,
+      "max_drawdown": -0.7885,
+      "sharpe": -0.591,
+      "sortino": -0.282,
+      "trades": 43,
+      "fees_paid": 6025.36,
+      "win_rate": 0.209,
+      "exposure": 0.126,
+      "total_return": -0.741,
+      "final_equity": 2590.36
+    },
+    {
+      "case": "trend_atr_3.5",
+      "name": "trend",
+      "cagr": -0.074,
+      "max_drawdown": -0.6548,
+      "sharpe": -0.336,
+      "sortino": -0.157,
+      "trades": 34,
+      "fees_paid": 5946.79,
+      "win_rate": 0.176,
+      "exposure": 0.128,
+      "total_return": -0.5709,
+      "final_equity": 4290.78
+    }
+  ],
+  "ten_pound_oos": [
+    {
+      "name": "buy_and_hold",
+      "cagr": 0.0092,
+      "max_drawdown": -0.6392,
+      "sharpe": 0.16,
+      "sortino": 0.12,
+      "trades": 1,
+      "fees_paid": 0.12,
+      "win_rate": 0.0,
+      "exposure": 0.273,
+      "total_return": 0.106,
+      "final_equity": 11.06
+    },
+    {
+      "name": "trend_20_100_3.5",
+      "cagr": -0.074,
+      "max_drawdown": -0.6548,
+      "sharpe": -0.336,
+      "sortino": -0.157,
+      "trades": 34,
+      "fees_paid": 5.95,
+      "win_rate": 0.176,
+      "exposure": 0.128,
+      "total_return": -0.5709,
+      "final_equity": 4.29
+    },
+    {
+      "name": "ml_logistic",
+      "cagr": -0.0047,
+      "max_drawdown": -0.1922,
+      "sharpe": -0.069,
+      "sortino": -0.046,
+      "trades": 12,
+      "fees_paid": 0.62,
+      "win_rate": 0.417,
+      "exposure": 0.188,
+      "total_return": -0.0505,
+      "final_equity": 9.49
+    },
+    {
+      "name": "combo_gate",
+      "cagr": -0.0058,
+      "max_drawdown": -0.1237,
+      "sharpe": -0.109,
+      "sortino": -0.042,
+      "trades": 20,
+      "fees_paid": 1.13,
+      "win_rate": 0.35,
+      "exposure": 0.105,
+      "total_return": -0.0621,
+      "final_equity": 9.38
+    },
+    {
+      "name": "combo_blend",
+      "cagr": -0.0114,
+      "max_drawdown": -0.1918,
+      "sharpe": -0.256,
+      "sortino": -0.153,
+      "trades": 42,
+      "fees_paid": 1.38,
+      "win_rate": 0.357,
+      "exposure": 0.246,
+      "total_return": -0.1189,
+      "final_equity": 8.81
+    },
+    {
+      "name": "combo_division",
+      "cagr": -0.0067,
+      "max_drawdown": -0.1246,
+      "sharpe": -0.153,
+      "sortino": -0.058,
+      "trades": 25,
+      "fees_paid": 1.25,
+      "win_rate": 0.28,
+      "exposure": 0.097,
+      "total_return": -0.0715,
+      "final_equity": 9.28
+    }
+  ],
+  "chosen": {
+    "name": "cash",
+    "cagr": 0.0,
+    "max_drawdown": 0.0,
+    "sharpe": 0.0,
+    "sortino": 0.0,
+    "trades": 0,
+    "fees_paid": 0.0,
+    "win_rate": 0.0,
+    "exposure": 0.0,
+    "total_return": 0.0,
+    "final_equity": 10000.0
+  },
+  "best_active": {
+    "name": "ml_logistic",
+    "cagr": -0.0267,
+    "max_drawdown": -0.1934,
+    "sharpe": -0.253,
+    "sortino": -0.087,
+    "trades": 380,
+    "fees_paid": 879.95,
+    "win_rate": 0.761,
+    "exposure": 0.687,
+    "total_return": -0.0781,
+    "final_equity": 9219.33
+  },
+  "buy_and_hold": {
+    "name": "buy_and_hold",
+    "cagr": 0.0341,
+    "max_drawdown": -0.6392,
+    "sharpe": 0.307,
+    "sortino": 0.12,
+    "trades": 1,
+    "fees_paid": 118.58,
+    "win_rate": 0.0,
+    "exposure": 0.999,
+    "total_return": 0.106,
+    "final_equity": 11060.04
+  },
+  "beats_buy_and_hold": false,
+  "beats_cash": false,
+  "charts": [
+    "/agent/repos/cryptoninja/docs/strategy-v2/equity_vs_buy_and_hold.png",
+    "/agent/repos/cryptoninja/docs/strategy-v2/oos_sharpe.png"
+  ],
+  "bars": {
+    "full": 4018,
+    "train": 2921,
+    "test_with_warmup": 1462
+  }
+}

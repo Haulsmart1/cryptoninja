@@ -55,7 +55,9 @@ class PaperBroker:
             raise ValueError("Paper trade price must be a positive finite number.")
 
         value_gbp = quantity * price
-        if not isfinite(value_gbp) or value_gbp > self.max_trade_size_gbp:
+        if not isfinite(value_gbp):
+            raise ValueError("Paper trade value must be a finite number.")
+        if normalised_side == "buy" and value_gbp > self.max_trade_size_gbp:
             raise ValueError("Paper trade exceeds the £1 simulated order cap.")
 
         if normalised_side == "buy":
