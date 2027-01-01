@@ -28,6 +28,7 @@ async function fixture(options = {}) {
     if (name === 'react' || name === 'react/jsx-runtime') return require(name);
     if (name.endsWith('supabase-browser')) return { createClient: () => client };
     if (name.endsWith('auth-fetch')) return { authFetch: async (_url, init) => { assert.notEqual(init?.method, 'POST'); return Response.json({}); } };
+    if (name.includes('auth-session-guard')) return { browserSignOutGuard: { beginSignOut() {}, endSignOut() {}, noteOwner() {}, shouldIgnoreSessionClear() { return false; } } };
     if (name === 'next/link') return { default: ({ children }) => React.createElement('span', null, children) };
     if (name.includes('/components/')) return { default: () => React.createElement('span', null, 'ACCOUNT_CONTENT') };
     throw new Error(`Unexpected import ${name}`);

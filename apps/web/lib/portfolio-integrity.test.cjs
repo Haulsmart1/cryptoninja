@@ -28,6 +28,7 @@ function harness(path, responses, props = {}) {
       useEffect(callback) { effects.push(callback); },
     };
     if (name.endsWith('supabase-browser')) return { createClient: () => ({ from: () => query }) };
+    if (name.includes('auth-session-guard')) return { browserSignOutGuard: { beginSignOut() {}, endSignOut() {}, noteOwner() {}, shouldIgnoreSessionClear() { return false; } } };
     if (name.endsWith('auth-fetch')) return { authFetch: async () => {
       const response = responses.shift();
       if (response instanceof Error) throw response;

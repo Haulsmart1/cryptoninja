@@ -12,6 +12,13 @@ export async function POST(request: NextRequest) {
     );
   }
 
+  if (configuredEngineUrl.toLowerCase().includes("cryptoninja-o0cg.onrender.com")) {
+    return NextResponse.json(
+      { error: "QA web app refuses the production trading engine." },
+      { status: 503 }
+    );
+  }
+
   if (!authorization) {
     return NextResponse.json(
       { error: "Authentication is required." },

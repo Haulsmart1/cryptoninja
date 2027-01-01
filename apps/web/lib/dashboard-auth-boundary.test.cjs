@@ -33,6 +33,7 @@ async function fixture(options = {}) {
   new Function('require', 'exports', 'fetch', 'setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', compiled)(name => {
     if (name === 'react' || name === 'react/jsx-runtime') return require(name);
     if (name.endsWith('supabase-browser')) return { createClient: () => client };
+    if (name.includes('auth-session-guard')) return { browserSignOutGuard: { beginSignOut() {}, endSignOut() {}, noteOwner() {}, shouldIgnoreSessionClear() { return false; } } };
     if (name.endsWith('auth-fetch')) return { authFetch: async (_url, init) => {
       assert.notEqual(init?.method, 'POST'); sdkInsideCallback ||= inCallback;
       const owner = user?.id; return options.portfolio ? options.portfolio(owner) : Response.json(portfolio(owner));

@@ -181,9 +181,14 @@ class SupabaseLogger:
         user_id: str,
         trade: dict,
         cash_gbp: float,
-    ) -> None:
+    ) -> dict:
+        if not user_id:
+            raise ValueError("user_id is required.")
+
         if not self.supabase_url or not self.service_key:
-            return
+            raise RuntimeError(
+                "Paper ledger is not configured; fill was not saved."
+            )
 
         payload = {
             "user_id": user_id,
@@ -204,7 +209,22 @@ class SupabaseLogger:
                 headers=self._headers(),
                 json=payload,
             )
-            print("Trade Status:", response.status_code)
+
+        if response.status_code >= 400:
+            raise RuntimeError(
+                "Paper ledger write failed "
+                f"({response.status_code})."
+            )
+
+        saved = response.json()
+        if isinstance(saved, list) and saved:
+            return saved[0]
+        if isinstance(saved, dict) and saved:
+            return saved
+
+        raise RuntimeError(
+            "Paper ledger write returned no saved fill."
+        )
 
     async def log_portfolio_snapshot(
         self,

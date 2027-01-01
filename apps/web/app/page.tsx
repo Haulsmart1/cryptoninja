@@ -186,6 +186,10 @@ export default async function HomePage({
 
         <footer className="border-t border-white/10 py-10 text-sm text-slate-500">
           © 2026 CryptoNinja. Review-only paper simulation.
+          {" · "}
+          <a href="/privacy" className="font-bold text-cyan-300">Privacy</a>
+          {" · "}
+          <a href="/support" className="font-bold text-cyan-300">Support</a>
         </footer>
       </section>
     </main>

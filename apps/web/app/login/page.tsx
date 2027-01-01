@@ -10,6 +10,8 @@ import {
 
 export default function LoginPage() {
   const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [passwordMode, setPasswordMode] = useState(false);
   const [message, setMessage] = useState("");
   const [loading, setLoading] = useState(false);
 
@@ -35,6 +37,39 @@ export default function LoginPage() {
     setMessage("");
 
     try {
+      if (!passwordMode) {
+        const statusResponse = await fetch("/api/auth/review-status", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ email: normalizedEmail }),
+        });
+        const status = await statusResponse.json().catch(() => ({ password: false }));
+        if (status?.password) {
+          setPasswordMode(true);
+          setMessage("Enter the reviewer password to continue.");
+          return;
+        }
+      }
+
+      if (passwordMode) {
+        if (!password) {
+          setMessage("Enter the reviewer password.");
+          return;
+        }
+
+        const response = await fetch("/api/auth/review-login", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ email: normalizedEmail, password }),
+        });
+        const result = await response.json().catch(() => ({}));
+        if (!response.ok) {
+          throw new Error(result.error || "Reviewer sign-in failed.");
+        }
+        window.location.assign("/dashboard");
+        return;
+      }
+
       const supabase = createClient();
 
       const { error } = await supabase.auth.signInWithOtp({
@@ -92,15 +127,35 @@ export default function LoginPage() {
           required
           placeholder="you@example.com"
           value={email}
-          onChange={(event) => setEmail(event.target.value)}
+          onChange={(event) => {
+            setEmail(event.target.value);
+            setPasswordMode(false);
+            setPassword("");
+          }}
         />
+
+        {passwordMode && (
+          <>
+            <label className="sr-only" htmlFor="login-password">Password</label>
+            <input
+              id="login-password"
+              className="mt-4 w-full rounded-xl border border-white/10 bg-black/30 px-4 py-3 text-white outline-none focus:border-cyan-300"
+              type="password"
+              autoComplete="current-password"
+              required
+              placeholder="Reviewer password"
+              value={password}
+              onChange={(event) => setPassword(event.target.value)}
+            />
+          </>
+        )}
 
         <button
           type="submit"
-          disabled={loading || !email.trim()}
+          disabled={loading || !email.trim() || (passwordMode && !password)}
           className="mt-4 w-full rounded-xl bg-cyan-300 px-4 py-3 font-black text-slate-950 disabled:opacity-50"
         >
-          {loading ? "Sending..." : "Send magic link"}
+          {loading ? "Please wait..." : passwordMode ? "Sign in" : "Continue"}
         </button>
         </form>
 
@@ -117,6 +172,11 @@ export default function LoginPage() {
           >
             Forgot password?
           </a>
+        </p>
+        <p className="mt-4 text-center text-sm text-slate-400">
+          <a href="/privacy" className="font-bold text-cyan-300">Privacy</a>
+          {" · "}
+          <a href="/support" className="font-bold text-cyan-300">Support</a>
         </p>
       </div>
     </main>

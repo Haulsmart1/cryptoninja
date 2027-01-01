@@ -3,7 +3,7 @@ import "./globals.css";
 
 export const metadata: Metadata = {
   title: "CryptoNinja AI",
-  description: "AI-powered crypto trading platform with subscriptions and paper trading."
+  description: "Paper-only crypto simulator with a £10 virtual bankroll. Billing and exchange trading are disabled."
 };
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
