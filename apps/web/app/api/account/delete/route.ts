@@ -25,13 +25,6 @@ export async function POST(request: Request) {
     );
   }
 
-  if (!qaServiceRoleKey()) {
-    return NextResponse.json(
-      { error: "SUPABASE_SERVICE_ROLE_KEY is missing." },
-      { status: 503, headers },
-    );
-  }
-
   const supabase = await createSupabaseRouteClient();
   const {
     data: { user },
@@ -46,34 +39,43 @@ export async function POST(request: Request) {
   }
 
   try {
-    const admin = createQaAdminClient();
-    const { error: ledgerError } = await admin
-      .from("paper_trade_logs")
-      .delete()
-      .eq("user_id", user.id);
+    if (qaServiceRoleKey()) {
+      const admin = createQaAdminClient();
+      const { error: ledgerError } = await admin
+        .from("paper_trade_logs")
+        .delete()
+        .eq("user_id", user.id);
 
-    if (ledgerError) {
-      return NextResponse.json(
-        { error: "Unable to delete the paper ledger." },
-        { status: 503, headers },
-      );
-    }
+      if (ledgerError) {
+        return NextResponse.json(
+          { error: "Unable to delete the paper ledger." },
+          { status: 503, headers },
+        );
+      }
 
-    const { error: deleteError } = await admin.auth.admin.deleteUser(user.id);
-    if (deleteError) {
-      return NextResponse.json(
-        { error: "Unable to delete the auth user." },
-        { status: 503, headers },
-      );
+      const { error: deleteError } = await admin.auth.admin.deleteUser(user.id);
+      if (deleteError) {
+        return NextResponse.json(
+          { error: "Unable to delete the auth user." },
+          { status: 503, headers },
+        );
+      }
+    } else {
+      const { error: rpcError } = await supabase.rpc("delete_my_account");
+      if (rpcError) {
+        return NextResponse.json(
+          { error: "Unable to delete this account." },
+          { status: 503, headers },
+        );
+      }
     }
 
     await supabase.auth.signOut({ scope: "local" });
     return NextResponse.json({ deleted: true }, { headers });
-  } catch (error) {
-    const message =
-      error instanceof Error && error.message === "SUPABASE_SERVICE_ROLE_KEY is missing."
-        ? error.message
-        : "Account deletion is unavailable.";
-    return NextResponse.json({ error: message }, { status: 503, headers });
+  } catch {
+    return NextResponse.json(
+      { error: "Account deletion is unavailable." },
+      { status: 503, headers },
+    );
   }
 }

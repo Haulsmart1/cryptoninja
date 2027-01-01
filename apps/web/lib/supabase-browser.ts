@@ -71,11 +71,16 @@ export function createClient(): SupabaseClient {
     return browserClient;
   }
 
-  assertQaIsolation();
-
+  // Next.js only inlines direct literal NEXT_PUBLIC_ references in the browser.
+  // Passing the process.env object leaves those values empty on the client.
   const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const supabaseAnonKey =
     process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+
+  assertQaIsolation({
+    NEXT_PUBLIC_SUPABASE_URL: supabaseUrl,
+    NEXT_PUBLIC_SUPABASE_ANON_KEY: supabaseAnonKey,
+  });
 
   if (!supabaseUrl || !supabaseAnonKey) {
     throw new Error(
