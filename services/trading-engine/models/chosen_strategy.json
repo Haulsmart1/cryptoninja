@@ -1,0 +1,103 @@
+{
+  "strategy_id": "cash",
+  "product": "BTC-GBP",
+  "decision_timeframe": "1d",
+  "trend_params": {
+    "sma_fast": 20,
+    "sma_slow": 100,
+    "atr_mult": 3.5,
+    "vol_cap": 1.2
+  },
+  "ml_model": {
+    "weights": [
+      0.011573623926607957,
+      0.01225686289061244,
+      0.007938970217456282,
+      0.004772353918703029,
+      -0.006277588988739924,
+      -0.017024539324925436,
+      0.01920041883755467,
+      0.005353727436022837,
+      -0.016893756289684543,
+      0.02541937234726654,
+      0.0449693730490366
+    ],
+    "bias": 0.21443063979953167,
+    "mean": [
+      0.012224405439619555,
+      0.053858273732232766,
+      0.19125016562940766,
+      0.4652481495668934,
+      0.6992394427970842,
+      0.7314775339277214,
+      0.05090201077201791,
+      0.24917621704952428,
+      0.05872334643448698,
+      0.024902015421347262,
+      53.52753201118962
+    ],
+    "scale": [
+      0.09112236391655372,
+      0.21230715869348063,
+      0.453313908651896,
+      0.8296768871649745,
+      0.3250355057656205,
+      0.2512201857821087,
+      0.19020215057292758,
+      0.4939297851740039,
+      0.031174720438390865,
+      1.0684137999293342,
+      14.401942983794408
+    ],
+    "platt_a": 0.9601832162090713,
+    "platt_b": 0.07969690265930762,
+    "horizon": 10,
+    "l2": 1.0,
+    "feature_columns": [
+      "ret5",
+      "ret20",
+      "ret60",
+      "ret120",
+      "vol20",
+      "vol60",
+      "dist_sma50",
+      "dist_sma200",
+      "atr_pct",
+      "volume_z20",
+      "rsi14"
+    ]
+  },
+  "blend_weight_ml": 1.0,
+  "ml_threshold": 0.582903735214469,
+  "fee_rate": 0.012,
+  "min_confidence": 55,
+  "beats_buy_and_hold": false,
+  "beats_cash": false,
+  "best_active": {
+    "name": "ml_logistic",
+    "cagr": -0.0267,
+    "max_drawdown": -0.1934,
+    "sharpe": -0.253,
+    "sortino": -0.087,
+    "trades": 380,
+    "fees_paid": 879.95,
+    "win_rate": 0.761,
+    "exposure": 0.687,
+    "total_return": -0.0781,
+    "final_equity": 9219.33
+  },
+  "oos": {
+    "name": "cash",
+    "cagr": 0.0,
+    "max_drawdown": 0.0,
+    "sharpe": 0.0,
+    "sortino": 0.0,
+    "trades": 0,
+    "fees_paid": 0.0,
+    "win_rate": 0.0,
+    "exposure": 0.0,
+    "total_return": 0.0,
+    "final_equity": 10000.0
+  },
+  "note": "No active candidate beat buy-and-hold or cash out of sample after fees. The engine therefore stands aside."
+}

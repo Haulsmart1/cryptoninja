@@ -9,3 +9,8 @@ __pycache__
 
 .vercel
 .env*
+services/trading-engine/data/cache/
+services/trading-engine/data/engine_state.json
+services/trading-engine/data/engine_state.tmp
+services/trading-engine/.venv/
+*.joblib

@@ -9,6 +9,7 @@ from auth import require_user_id
 from auto_trader import auto_traders
 from config import settings
 from decision_engine import make_decision
+from engine_state import STATE
 from isolation import IsolationError, assert_engine_qa_configuration
 from ledger import restore_broker
 from market_data import get_btc_price
@@ -181,6 +182,63 @@ async def execute_paper_decision(
     ).upper()
 
     portfolio_before = get_portfolio_summary(user_id)
+    STATE.audit(
+        "decision",
+        {"user_id": user_id, "decision": decision_data, "portfolio": portfolio_before},
+    )
+
+    open_positions = portfolio_before.get("open_positions") or []
+    owned_qty = 0.0
+    avg_entry = 0.0
+    for position in open_positions:
+        if str(position.get("symbol", "")).upper() == str(
+            decision_data.get("symbol", "BTC-GBP")
+        ).upper():
+            owned_qty = float(position.get("quantity") or 0)
+            avg_entry = float(position.get("average_entry") or 0)
+
+    live_price = float(decision_data.get("price") or 0)
+    stop_loss = decision_data.get("stop_loss")
+    if owned_qty > 0 and stop_loss and live_price > 0 and live_price <= float(stop_loss):
+        action = "SELL"
+        decision_data = {**decision_data, "action": "SELL", "reason": "Stop-loss hit."}
+
+    if action == "BUY" and owned_qty > 0:
+        return {
+            "executed": False,
+            "reason": "Position already open; refusing a repeated buy.",
+            "decision": decision_data,
+        }
+
+    if action == "SELL":
+        if owned_qty <= 0:
+            return {
+                "executed": False,
+                "reason": "No owned position to sell.",
+                "decision": decision_data,
+            }
+        price = live_price if live_price > 0 else float(get_btc_price())
+        broker = load_user_broker(user_id)
+        try:
+            trade = broker.execute_trade(
+                symbol=str(decision_data.get("symbol", "BTC-GBP")),
+                side="sell",
+                quantity=owned_qty,
+                price=price,
+                reason=str(decision_data.get("reason") or "Strategy exit."),
+            )
+        except ValueError as error:
+            return {
+                "executed": False,
+                "reason": str(error),
+                "decision": decision_data,
+            }
+        pnl = (price - avg_entry) * owned_qty if avg_entry else 0.0
+        risk_engine.record_realised_pnl(pnl)
+        result = await persist_fill(user_id, broker, trade)
+        STATE.audit("paper_sell", {"user_id": user_id, "trade": trade.__dict__, "pnl": pnl})
+        result["decision"] = decision_data
+        return result
 
     if action != "BUY":
         reasons = decision_data.get("reasons", [])
@@ -421,7 +479,17 @@ async def run_paper_once(
         portfolio_before,
     )
 
-    decision_data = make_decision("BTC-GBP")
+    positions = portfolio_before.get("open_positions") or []
+    owned_qty = 0.0
+    for position in positions:
+        if str(position.get("symbol", "")).upper() == "BTC-GBP":
+            owned_qty = float(position.get("quantity") or 0)
+    decision_data = make_decision(
+        "BTC-GBP",
+        account_balance_gbp=float(portfolio_before.get("cash") or 0)
+        + float(portfolio_before.get("market_value") or 0),
+        position_qty=owned_qty,
+    )
 
     return await execute_paper_decision(
         user_id,
@@ -442,7 +510,22 @@ async def start_auto_trader(
             decision_data,
         )
 
-    return await trader.start(execute_for_user)
+    def decide_for_user() -> dict:
+        portfolio_now = get_portfolio_summary(user_id)
+        owned_qty = 0.0
+        for position in portfolio_now.get("open_positions") or []:
+            if str(position.get("symbol", "")).upper() == "BTC-GBP":
+                owned_qty = float(position.get("quantity") or 0)
+        equity = float(portfolio_now.get("cash") or 0) + float(
+            portfolio_now.get("market_value") or 0
+        )
+        return make_decision(
+            "BTC-GBP",
+            account_balance_gbp=equity,
+            position_qty=owned_qty,
+        )
+
+    return await trader.start(execute_for_user, decide_for_user)
 
 
 @app.post("/autotrader/stop")
