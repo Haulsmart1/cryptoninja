@@ -15,7 +15,7 @@ Draft candidate stacked on PR #21. Paper only. Not a production release.
 - `NEXT_PUBLIC_SUPABASE_ANON_KEY`
 - `TRADING_ENGINE_URL`
 - `NEXT_PUBLIC_SITE_URL`
-- `SUPABASE_SERVICE_ROLE_KEY` (server-only, account deletion)
+- `SUPABASE_SERVICE_ROLE_KEY` (optional server-only fallback for account deletion)
 - `APP_REVIEW_EMAIL` (reviewer password sign-in)
 
 ## QA engine environment variable names
@@ -52,7 +52,7 @@ Human email confirmation remains a GET of `/auth/confirm` plus an explicit same-
 
 ## Schema
 
-The candidate uses the existing `paper_trade_logs` ledger (`user_id`, `engine_trade_id`, fill fields, `cash_gbp`). No schema migration is required.
+The candidate uses the existing `paper_trade_logs` ledger (`user_id`, `engine_trade_id`, fill fields, `cash_gbp`). Account deletion without a service role key needs `supabase/migrations/007_delete_my_account.sql` on the isolated test project only.
 
 ## App review
 
