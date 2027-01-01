@@ -1,4 +1,5 @@
 ﻿import Link from "next/link";
+import DeleteAccountButton from "../../components/DeleteAccountButton";
 
 export default function AccountPage() {
   return (
@@ -26,6 +27,8 @@ export default function AccountPage() {
             <Card label="Security" value="Magic Link enabled" />
           </div>
 
+          <DeleteAccountButton />
+
           <div className="mt-8 flex gap-3">
             <Link
               href="/dashboard"
@@ -41,6 +44,12 @@ export default function AccountPage() {
               Log in
             </Link>
           </div>
+
+          <p className="mt-6 text-sm text-slate-400">
+            <Link href="/privacy" className="font-bold text-cyan-300">Privacy</Link>
+            {" · "}
+            <Link href="/support" className="font-bold text-cyan-300">Support</Link>
+          </p>
         </section>
       </div>
     </main>
