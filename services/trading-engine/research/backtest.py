@@ -23,6 +23,9 @@ class BacktestConfig:
     slippage_rate: float = 0.0005
     min_order_gbp: float = 0.72
     max_position_frac: float = 1.0
+    execution: str = "taker"
+    maker_wait_bars: int = 2
+    stop_fee_rate: float | None = None
 
 
 @dataclass
@@ -57,6 +60,8 @@ def run_backtest(
     equity = pd.Series(index=data.index, dtype=float)
     exposure = pd.Series(index=data.index, dtype=float)
     state: dict[str, Any] = {"peak_price": 0.0, "stop": None, "bars_held": 0}
+    pending: dict[str, Any] | None = None
+    stop_fee = cfg.fee_rate if cfg.stop_fee_rate is None else cfg.stop_fee_rate
 
     equity.iloc[0] = ledger.equity(float(data["close"].iloc[0]))
     exposure.iloc[0] = 0.0
@@ -105,9 +110,44 @@ def run_backtest(
             stop_price = float(state["stop"])
             if next_open <= stop_price or next_low <= stop_price:
                 fill = min(next_open, stop_price) * (1 - cfg.slippage_rate)
-                _sell(ledger, fill, cfg, ts_next, "stop")
+                _sell(ledger, fill, cfg, ts_next, "stop", fee_rate=stop_fee)
                 state = {"peak_price": 0.0, "stop": None, "bars_held": 0}
+                pending = None
                 stopped_this_bar = True
+
+        if cfg.execution == "maker" and not stopped_this_bar:
+            pending, filled = _try_maker_fill(
+                pending,
+                ledger,
+                cfg,
+                ts_next,
+                next_open,
+                next_high,
+                next_low,
+                close_i,
+                target,
+                reason,
+            )
+            if filled and ledger.quantity > 0 and proposed_stop is not None:
+                state["peak_price"] = max(float(state.get("peak_price") or next_open), next_high)
+                state["stop"] = float(proposed_stop)
+            if filled and ledger.quantity <= 0:
+                state = {"peak_price": 0.0, "stop": None, "bars_held": 0}
+            if ledger.quantity > 0:
+                state["bars_held"] = int(state.get("bars_held") or 0) + 1
+                state["peak_price"] = max(float(state.get("peak_price") or next_high), next_high)
+                if proposed_stop is not None:
+                    trail = float(proposed_stop)
+                    prev = state.get("stop")
+                    state["stop"] = trail if prev is None else max(float(prev), trail)
+                if state.get("stop") is not None and next_low <= float(state["stop"]):
+                    fill = min(next_open, float(state["stop"])) * (1 - cfg.slippage_rate)
+                    _sell(ledger, fill, cfg, ts_next, "stop", fee_rate=stop_fee)
+                    state = {"peak_price": 0.0, "stop": None, "bars_held": 0}
+                    pending = None
+            equity.iloc[i + 1] = ledger.equity(next_close)
+            exposure.iloc[i + 1] = 1.0 if ledger.quantity > 0 else 0.0
+            continue
 
         equity_now = ledger.equity(next_open)
         desired_value = target * equity_now
@@ -142,7 +182,7 @@ def run_backtest(
             # A new entry filled at the open may still stop later in the same bar.
             if state.get("stop") is not None and next_low <= float(state["stop"]):
                 fill = min(next_open, float(state["stop"])) * (1 - cfg.slippage_rate)
-                _sell(ledger, fill, cfg, ts_next, "stop")
+                _sell(ledger, fill, cfg, ts_next, "stop", fee_rate=stop_fee)
                 state = {"peak_price": 0.0, "stop": None, "bars_held": 0}
 
         equity.iloc[i + 1] = ledger.equity(next_close)
@@ -197,6 +237,60 @@ def _buy(
     )
 
 
+def _try_maker_fill(
+    pending: dict[str, Any] | None,
+    ledger: Ledger,
+    cfg: BacktestConfig,
+    timestamp,
+    next_open: float,
+    next_high: float,
+    next_low: float,
+    signal_close: float,
+    target: float,
+    reason: str,
+) -> tuple[dict[str, Any] | None, bool]:
+    """Post-only model: reject if the next open would take, fill only if price trades through."""
+    wanted_long = target > 0
+    if pending is None:
+        if wanted_long and ledger.quantity <= 0:
+            pending = {"side": "buy", "limit": signal_close, "bars_left": cfg.maker_wait_bars, "reason": reason}
+        elif (not wanted_long) and ledger.quantity > 0:
+            pending = {"side": "sell", "limit": signal_close, "bars_left": cfg.maker_wait_bars, "reason": reason}
+        else:
+            return None, False
+
+    side = pending["side"]
+    limit = float(pending["limit"])
+    filled = False
+    if side == "buy":
+        # Post-only buy is rejected if it would immediately take the offer.
+        if next_open <= limit:
+            pending["bars_left"] -= 1
+        elif next_low <= limit:
+            spend = min(ledger.cash / (1 + cfg.fee_rate), max(target, 0.0) * ledger.equity(limit))
+            if spend >= cfg.min_order_gbp:
+                _buy(ledger, spend, limit, cfg, timestamp, pending.get("reason") or "maker_enter")
+                filled = ledger.quantity > 0
+            pending = None
+        else:
+            pending["bars_left"] -= 1
+    else:
+        if next_open >= limit:
+            pending["bars_left"] -= 1
+        elif next_high >= limit:
+            _sell(ledger, limit, cfg, timestamp, pending.get("reason") or "maker_exit")
+            filled = True
+            pending = None
+        else:
+            pending["bars_left"] -= 1
+
+    if pending is not None and pending["bars_left"] <= 0:
+        pending = None
+    if pending is not None and ((side == "buy" and not wanted_long) or (side == "sell" and wanted_long)):
+        pending = None
+    return pending, filled
+
+
 def _sell(
     ledger: Ledger,
     fill_price: float,
@@ -204,6 +298,7 @@ def _sell(
     timestamp,
     reason: str,
     quantity: float | None = None,
+    fee_rate: float | None = None,
 ) -> None:
     qty = ledger.quantity if quantity is None else min(ledger.quantity, quantity)
     qty = _clip_qty(qty)
@@ -212,7 +307,8 @@ def _sell(
     value = qty * fill_price
     if value < cfg.min_order_gbp and qty + 1e-12 < ledger.quantity:
         return
-    fee = value * cfg.fee_rate
+    rate = cfg.fee_rate if fee_rate is None else fee_rate
+    fee = value * rate
     pnl = (fill_price - ledger.avg_entry) * qty - fee
     ledger.cash += value - fee
     ledger.fees_paid += fee

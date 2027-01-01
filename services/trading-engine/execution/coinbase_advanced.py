@@ -243,6 +243,98 @@ class CoinbaseAdvancedAdapter:
         self.store.audit("order_submit", {"intent_id": intent_id, "result": result})
         return {"duplicate": False, "intent_id": intent_id, "preview": preview, "result": result}
 
+    def preview_limit_post_only(
+        self,
+        product_id: str,
+        side: str,
+        base_size: str,
+        limit_price: str,
+    ) -> dict[str, Any]:
+        self._require_enabled()
+        product = product_id.upper()
+        if product not in ALLOWED_PRODUCTS:
+            raise LiveTradingRefused(f"Product {product} is not allowed.")
+        body = {
+            "product_id": product,
+            "side": side.upper(),
+            "order_configuration": {
+                "limit_limit_gtc": {
+                    "base_size": str(base_size),
+                    "limit_price": str(limit_price),
+                    "post_only": True,
+                }
+            },
+        }
+        preview = self._request("POST", "/api/v3/brokerage/orders/preview", body)
+        self.store.audit("order_preview_post_only", {"request": body, "preview": preview})
+        return preview
+
+    def submit_limit_post_only(
+        self,
+        product_id: str,
+        side: str,
+        base_size: str,
+        limit_price: str,
+        intent_id: str | None = None,
+        quote_value_gbp: float | None = None,
+        current_exposure_gbp: float = 0.0,
+    ) -> dict[str, Any]:
+        self._require_enabled()
+        if not self.permissions_checked:
+            self.verify_permissions()
+
+        product = product_id.upper()
+        side_u = side.upper()
+        if product not in ALLOWED_PRODUCTS:
+            raise LiveTradingRefused(f"Product {product} is not allowed.")
+        value = float(quote_value_gbp if quote_value_gbp is not None else float(base_size) * float(limit_price))
+        if value <= 0 or value > self.caps.max_order_gbp:
+            raise LiveTradingRefused("Order exceeds the per-order cap.")
+        if side_u == "BUY" and current_exposure_gbp + value > self.caps.max_exposure_gbp:
+            raise LiveTradingRefused("Order exceeds the total exposure cap.")
+
+        intent_id = intent_id or str(uuid4())
+        existing = self.store.get_intent(intent_id)
+        if existing and existing.get("status") in {"submitted", "filled"}:
+            self.store.audit("order_duplicate_blocked", {"intent_id": intent_id})
+            return {"duplicate": True, "intent": existing}
+
+        preview = self.preview_limit_post_only(product, side_u, base_size, limit_price)
+        if preview.get("errs"):
+            raise LiveTradingRefused(f"Preview rejected the post-only order: {preview.get('errs')}")
+
+        intent = {
+            "intent_id": intent_id,
+            "client_order_id": intent_id,
+            "product_id": product,
+            "side": side_u,
+            "base_size": str(base_size),
+            "limit_price": str(limit_price),
+            "status": "previewed",
+            "post_only": True,
+            "preview": preview,
+        }
+        stored = self.store.upsert_intent(intent)
+        if stored.get("status") in {"submitted", "filled"}:
+            return {"duplicate": True, "intent": stored}
+
+        body = {
+            "client_order_id": intent_id,
+            "product_id": product,
+            "side": side_u,
+            "order_configuration": {
+                "limit_limit_gtc": {
+                    "base_size": str(base_size),
+                    "limit_price": str(limit_price),
+                    "post_only": True,
+                }
+            },
+        }
+        result = self._request("POST", "/api/v3/brokerage/orders", body)
+        self.store.mark_intent(intent_id, "submitted", {"submit_result": result})
+        self.store.audit("order_submit_post_only", {"intent_id": intent_id, "result": result})
+        return {"duplicate": False, "intent_id": intent_id, "preview": preview, "result": result}
+
     def list_fills(self, product_id: str | None = None) -> dict[str, Any]:
         self._require_enabled()
         path = "/api/v3/brokerage/orders/historical/fills"

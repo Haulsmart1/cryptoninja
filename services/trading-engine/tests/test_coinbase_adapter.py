@@ -123,6 +123,36 @@ class CoinbaseAdapterTests(unittest.TestCase):
         with self.assertRaises(LiveTradingRefused):
             self.adapter.preview_limit_ioc("BTC-GBP", "BUY", "0.0001", "40000")
 
+    def test_post_only_preview_then_submit_is_idempotent(self):
+        self.http.get.return_value = FakeResponse(
+            {"can_view": True, "can_trade": True, "can_transfer": False}
+        )
+        self.http.post.side_effect = [
+            FakeResponse({"preview_id": "p-post", "errs": []}),
+            FakeResponse({"success": True, "order_id": "o-post"}),
+        ]
+        first = self.adapter.submit_limit_post_only(
+            "BTC-GBP",
+            "BUY",
+            "0.0001",
+            "39000",
+            intent_id="post-1",
+            quote_value_gbp=3.9,
+        )
+        self.assertFalse(first["duplicate"])
+        submitted = self.http.post.call_args_list[1].kwargs["json"]
+        self.assertTrue(submitted["order_configuration"]["limit_limit_gtc"]["post_only"])
+        second = self.adapter.submit_limit_post_only(
+            "BTC-GBP",
+            "BUY",
+            "0.0001",
+            "39000",
+            intent_id="post-1",
+            quote_value_gbp=3.9,
+        )
+        self.assertTrue(second["duplicate"])
+        self.assertEqual(self.http.post.call_count, 2)
+
     def test_reconcile_rebuilds_positions_from_fills(self):
         self.http.get.side_effect = [
             FakeResponse({"can_view": True, "can_trade": True, "can_transfer": False}),

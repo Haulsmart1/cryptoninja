@@ -99,5 +99,26 @@
     "total_return": 0.0,
     "final_equity": 10000.0
   },
-  "note": "No active candidate beat buy-and-hold or cash out of sample after fees. The engine therefore stands aside."
+  "note": "A slow uptrend candidate beat cash only in some fee scenarios. The edge is not robust at 1.2% taker or on the maker-fill path, and nothing beat buy-and-hold. The paper engine stands aside.",
+  "uptrend_params": {
+    "entry": 40,
+    "atr_mult": 4.0,
+    "sma_slow": 200,
+    "cooldown_bars": 10,
+    "vol_target": null
+  },
+  "uptrend_best_active": {
+    "name": "ml_regime_gate",
+    "cagr": 0.0107,
+    "max_drawdown": -0.2923,
+    "sharpe": 0.192,
+    "sortino": 0.036,
+    "trades": 11,
+    "fees_paid": 1120.67,
+    "win_rate": 0.455,
+    "exposure": 0.334,
+    "total_return": 0.0324,
+    "final_equity": 10324.18,
+    "trades_per_year": 3.66
+  }
 }
